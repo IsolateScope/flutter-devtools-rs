@@ -65,6 +65,7 @@ pub enum StreamEvent {
     /// A completed block of timeline events (`Timeline` stream).
     TimelineEvents {
         events: Vec<TraceEvent>,
+        skipped: u32,
     },
     /// The recorded timeline streams changed (`TimelineStreamSubscriptionsUpdate`).
     TimelineSubscriptions {
@@ -215,7 +216,7 @@ pub fn decode_notification(n: &Notification) -> Option<StreamEvent> {
                 if skipped > 0 {
                     log::debug!("skipped {skipped} unreadable timeline events");
                 }
-                StreamEvent::TimelineEvents { events }
+                StreamEvent::TimelineEvents { events, skipped }
             }
             "TimelineStreamSubscriptionsUpdate" => StreamEvent::TimelineSubscriptions {
                 recorded: ev

@@ -70,8 +70,19 @@ impl Sim {
     /// A server whose main isolate lists `extensions`. The widget-build tracing switch answers
     /// with the state it was set to.
     fn server_with(self: &Arc<Sim>, extensions: &'static [&'static str]) -> ScriptedServer {
+        self.server_with_override(extensions, |_, _| None)
+    }
+
+    fn server_with_override(
+        self: &Arc<Sim>,
+        extensions: &'static [&'static str],
+        reply: impl Fn(&str, &Value) -> Option<Result<Value, (i64, String)>> + Send + Sync + 'static,
+    ) -> ScriptedServer {
         let sim = self.clone();
         ScriptedServer::start(move |m, p| {
+            if let Some(result) = reply(m, p) {
+                return result;
+            }
             let iso = p["isolateId"].as_str().unwrap_or("isolates/1");
             match m {
                 "getVM" => Ok(
@@ -1175,5 +1186,268 @@ fn hot_restart_error_does_not_disable_cpu() {
         assert_eq!(snap.cpu.status(snap.runs[0].id), &CpuStatus::On);
         let calls = cpu_calls(&server);
         assert_eq!(calls[3].0, "isolates/2");
+    });
+}
+
+#[test]
+fn timeline_read_failure_recovers_without_hiding_known_data_loss() {
+    use fdt_store::run::TimelineIssueKind as Kind;
+    use std::sync::atomic::AtomicBool;
+    let rt = CaptureRuntime::new().unwrap();
+    rt.handle().block_on(async {
+        let failing = Arc::new(AtomicBool::new(true));
+        let fail = failing.clone();
+        let server = Sim::new().server_with_override(&[], move |m, _| {
+            (m == "getVMTimeline" && fail.load(Ordering::SeqCst))
+                .then(|| Err((-32601, "Timeline method unavailable".into())))
+        });
+        let cap = start(&server, config(), &rt);
+        let snap = common::wait_for(&cap, Duration::from_secs(5), "timeline failure", |s| {
+            s.runs
+                .iter()
+                .any(|r| r.timeline_issues.iter().any(|i| i.kind == Kind::Read))
+        })
+        .await;
+        assert!(matches!(
+            *cap.status().borrow(),
+            ConnStatus::Connected { .. }
+        ));
+        assert!(
+            snap.runs[0].timeline_issues[0]
+                .reason
+                .contains("Timeline method unavailable")
+        );
+        let first_origin = server
+            .received()
+            .iter()
+            .find(|(m, _)| m == "getVMTimeline")
+            .unwrap()
+            .1["timeOriginMicros"]
+            .clone();
+        server.notify(
+            "streamNotify",
+            json!({"streamId":"Timeline", "event": {
+            "kind":"TimelineEvents", "timelineEvents":[{"bad":true}]}}),
+        );
+        common::wait_for(
+            &cap,
+            Duration::from_secs(5),
+            "stream decoder warning",
+            |s| {
+                s.runs[0]
+                    .timeline_issues
+                    .iter()
+                    .any(|i| i.kind == Kind::Decode)
+            },
+        )
+        .await;
+        failing.store(false, Ordering::SeqCst);
+        let snap = common::wait_for(&cap, Duration::from_secs(5), "timeline recovered", |s| {
+            !s.runs[0]
+                .timeline_issues
+                .iter()
+                .any(|i| i.kind == Kind::Read)
+        })
+        .await;
+        assert!(
+            snap.runs[0]
+                .timeline_issues
+                .iter()
+                .any(|i| i.kind == Kind::Decode)
+        );
+        assert!(
+            server
+                .received()
+                .iter()
+                .filter(|(m, _)| m == "getVMTimeline")
+                .take(2)
+                .all(|(_, p)| p["timeOriginMicros"] == first_origin)
+        );
+        cap.disconnect();
+        let snap = common::wait_for(&cap, Duration::from_secs(5), "disconnected run", |s| {
+            s.runs[0].ended.is_some()
+        })
+        .await;
+        assert!(
+            snap.runs[0]
+                .timeline_issues
+                .iter()
+                .any(|i| i.kind == Kind::Decode)
+        );
+    });
+}
+
+#[test]
+fn timeline_setup_failures_are_visible_without_blocking_connection() {
+    use fdt_store::run::TimelineIssueKind as Kind;
+    let rt = CaptureRuntime::new().unwrap();
+    rt.handle().block_on(async {
+        for method in ["getVMTimelineFlags", "setVMTimelineFlags"] {
+            let server = Sim::with(vec!["GC"], Some(60.0))
+                .server_with_override(&[], move |m, _| {
+                    (m == method).then(|| Err((-32601, "Recording unavailable".into())))
+                });
+            let cap = start(&server, config(), &rt);
+            let snap = common::wait_for(&cap, Duration::from_secs(5), "setup failure", |s| {
+                s.runs
+                    .iter()
+                    .any(|r| r.timeline_issues.iter().any(|i| i.kind == Kind::Setup))
+            })
+            .await;
+            assert!(matches!(
+                *cap.status().borrow(),
+                ConnStatus::Connected { .. }
+            ));
+            assert!(
+                snap.runs[0].timeline_issues[0]
+                    .reason
+                    .contains("Recording unavailable")
+            );
+            cap.new_session();
+            common::wait_for(
+                &cap,
+                Duration::from_secs(5),
+                "setup warning in new session",
+                |s| {
+                    s.session != snap.session
+                        && s.runs[0]
+                            .timeline_issues
+                            .iter()
+                            .any(|i| i.kind == Kind::Setup)
+                },
+            )
+            .await;
+        }
+    });
+}
+
+#[test]
+fn missing_streams_and_unreadable_poll_events_are_visible() {
+    use fdt_store::run::TimelineIssueKind as Kind;
+    let rt = CaptureRuntime::new().unwrap();
+    rt.handle().block_on(async {
+        let sim = Sim::new();
+        sim.push(vec![ev("B", "valid", 5, BASE + LATER), json!({"bad":true})]);
+        let server = sim.server_with_override(&[], |m, _| {
+            (m == "getVMTimelineFlags")
+                .then(|| Ok(json!({"availableStreams":[], "recordedStreams":[]})))
+        });
+        let cap = start(&server, config(), &rt);
+        let snap = common::wait_for(
+            &cap,
+            Duration::from_secs(5),
+            "missing and unreadable events",
+            |s| s.runs.first().is_some_and(|r| r.timeline_issues.len() == 2),
+        )
+        .await;
+        assert!(
+            snap.runs[0]
+                .timeline_issues
+                .iter()
+                .any(|i| i.kind == Kind::Setup && i.reason.contains("Dart and Embedder"))
+        );
+        assert!(
+            snap.runs[0]
+                .timeline_issues
+                .iter()
+                .any(|i| i.kind == Kind::Decode)
+        );
+        cap.new_session();
+        let fresh = common::wait_for(&cap, Duration::from_secs(5), "new session", |s| {
+            s.session != snap.session
+        })
+        .await;
+        assert!(
+            fresh.runs[0]
+                .timeline_issues
+                .iter()
+                .all(|i| i.kind != Kind::Decode)
+        );
+    });
+}
+
+#[test]
+fn timeline_clock_failure_and_catch_up_gap_are_visible() {
+    use fdt_store::run::TimelineIssueKind as Kind;
+    use std::sync::atomic::AtomicBool;
+    let rt = CaptureRuntime::new().unwrap();
+    rt.handle().block_on(async {
+        let fail = Arc::new(AtomicBool::new(true));
+        let failing = fail.clone();
+        let sim = Sim::new();
+        let server = sim.server_with_override(&[], move |m, _| {
+            (m == "getVMTimelineMicros" && failing.load(Ordering::SeqCst))
+                .then(|| Err((-32601, "Clock unavailable".into())))
+        });
+        let cap = start(&server, config(), &rt);
+        common::wait_for(&cap, Duration::from_secs(5), "clock failure", |s| {
+            s.runs
+                .first()
+                .is_some_and(|r| r.timeline_issues.iter().any(|i| i.kind == Kind::Clock))
+        })
+        .await;
+        sim.micros.store(BASE + 120_000_000, Ordering::SeqCst);
+        fail.store(false, Ordering::SeqCst);
+        let snap = common::wait_for(&cap, Duration::from_secs(5), "capture gap", |s| {
+            s.runs[0]
+                .timeline_issues
+                .iter()
+                .any(|i| i.kind == Kind::Gap)
+                && !s.runs[0]
+                    .timeline_issues
+                    .iter()
+                    .any(|i| i.kind == Kind::Clock)
+        })
+        .await;
+        assert!(
+            snap.runs[0]
+                .timeline_issues
+                .iter()
+                .any(|i| i.reason.contains("gap"))
+        );
+    });
+}
+
+#[test]
+fn event_subscription_and_widget_stream_failures_are_visible() {
+    use fdt_store::run::TimelineIssueKind as Kind;
+    let rt = CaptureRuntime::new().unwrap();
+    rt.handle().block_on(async {
+        let server = Sim::new().server_with_override(&[TRACE], |m, p| {
+            (m == "streamListen" && matches!(p["streamId"].as_str(), Some("GC" | "Timeline")))
+                .then(|| Err((-32601, "Stream unavailable".into())))
+        });
+        let cap = start(&server, config(), &rt);
+        let snap = common::wait_for(&cap, Duration::from_secs(5), "subscription warning", |s| {
+            s.runs.first().is_some_and(|r| {
+                r.timeline_issues
+                    .iter()
+                    .any(|i| i.kind == Kind::Subscription)
+            })
+        })
+        .await;
+        assert!(snap.runs[0].timeline_issues[0].reason.contains("GC"));
+        cap.set_trace_widget_builds(true);
+        common::wait_for(&cap, Duration::from_secs(5), "widget stream warning", |s| {
+            s.runs[0]
+                .timeline_issues
+                .iter()
+                .any(|i| i.kind == Kind::Stream && i.reason.contains("Stream unavailable"))
+        })
+        .await;
+        cap.set_trace_widget_builds(false);
+        let snap = common::wait_for(&cap, Duration::from_secs(5), "polling restored", |s| {
+            !s.runs[0]
+                .timeline_issues
+                .iter()
+                .any(|i| i.kind == Kind::Stream)
+        })
+        .await;
+        assert!(
+            snap.runs[0]
+                .timeline_issues
+                .iter()
+                .any(|i| i.kind == Kind::Subscription)
+        );
     });
 }

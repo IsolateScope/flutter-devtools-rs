@@ -142,6 +142,7 @@ impl SessionWriter {
             clock,
             refresh_hz: None,
             tracing: false,
+            timeline_issues: Vec::new(),
             tracing_periods: Vec::new(),
         });
         self.touch(at);
@@ -204,6 +205,32 @@ impl SessionWriter {
             }
             self.dirty = true;
         }
+    }
+
+    /// Updates one failure source without repeatedly publishing identical warnings.
+    pub fn set_timeline_issue(
+        &mut self,
+        run: RunId,
+        kind: crate::run::TimelineIssueKind,
+        reason: Option<String>,
+    ) {
+        let Some(r) = self.runs.iter_mut().find(|r| r.id == run) else {
+            return;
+        };
+        let at = r.timeline_issues.iter().position(|i| i.kind == kind);
+        match (at, reason) {
+            (Some(at), Some(reason)) if r.timeline_issues[at].reason != reason => {
+                r.timeline_issues[at].reason = reason;
+            }
+            (None, Some(reason)) => r
+                .timeline_issues
+                .push(crate::run::TimelineIssue { kind, reason }),
+            (Some(at), None) => {
+                r.timeline_issues.remove(at);
+            }
+            _ => return,
+        }
+        self.dirty = true;
     }
 
     /// Interns a slice name.
@@ -645,5 +672,29 @@ mod tests {
         assert_ne!(a.publish().session, 0);
         assert_ne!(a.publish().session, b.publish().session);
         assert_eq!(Snapshot::empty().session, 0);
+    }
+    #[test]
+    fn timeline_issues_are_independent_and_snapshots_keep_their_warnings() {
+        use crate::run::TimelineIssueKind as Kind;
+        let mut w = SessionWriter::new(0);
+        let run = w.start_run(app(), clock(), SessionTime(0));
+        w.set_timeline_issue(run, Kind::Read, Some("Timed out; retrying".into()));
+        w.set_timeline_issue(run, Kind::Decode, Some("Skipped unreadable events".into()));
+        let failed = w.publish();
+        w.set_timeline_issue(run, Kind::Read, Some("Timed out; retrying".into()));
+        assert!(
+            !w.is_dirty(),
+            "identical errors must not trigger new snapshots"
+        );
+        w.set_timeline_issue(run, Kind::Read, None);
+        let recovered = w.publish();
+        assert_eq!(failed.run(run).unwrap().timeline_issues.len(), 2);
+        assert_eq!(recovered.run(run).unwrap().timeline_issues.len(), 1);
+        assert_eq!(
+            recovered.run(run).unwrap().timeline_issues[0].kind,
+            Kind::Decode
+        );
+        w.set_timeline_issue(RunId(999), Kind::Setup, Some("stale".into()));
+        assert!(!w.is_dirty());
     }
 }

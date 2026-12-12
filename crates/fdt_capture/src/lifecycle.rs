@@ -460,6 +460,11 @@ impl Session {
             return;
         }
         self.new_heap_session();
+        let timeline_issues = self
+            .current_run
+            .and_then(|run| self.writer.as_ref()?.run_info(run))
+            .map(|r| r.timeline_issues.clone())
+            .unwrap_or_default();
         let mut w = SessionWriter::new(host_now_us());
         w.set_body_limits(self.cfg.body_limits);
         self.net.new_session();
@@ -476,6 +481,15 @@ impl Session {
             };
             let started = session_time(&w);
             let id = w.start_run(app.clone(), clock, started);
+            for issue in timeline_issues {
+                use fdt_store::run::TimelineIssueKind;
+                if !matches!(
+                    issue.kind,
+                    TimelineIssueKind::Decode | TimelineIssueKind::Gap
+                ) {
+                    w.set_timeline_issue(id, issue.kind, Some(issue.reason));
+                }
+            }
             // Everything the old session's work still sends is stale from here on.
             self.conn_gen += 1;
             shared.set(Sink::new(
@@ -526,7 +540,8 @@ impl Session {
         // Everything else from a connection that is no longer current is dropped. Listed so a
         // new variant makes this match fail to compile.
         match i {
-            Ingest::Timeline(_)
+            Ingest::TimelineIssue(..)
+            | Ingest::Timeline(_)
             | Ingest::Cpu(_)
             | Ingest::CpuStatus(..)
             | Ingest::PerfReady(_)
