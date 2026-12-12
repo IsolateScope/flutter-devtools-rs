@@ -21,6 +21,24 @@ pub struct AppInfo {
     pub pid: Option<u32>,
 }
 
+/// Independent timeline failure sources; recovering one must not hide another.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TimelineIssueKind {
+    Setup,
+    Subscription,
+    Clock,
+    Read,
+    Decode,
+    Gap,
+    Stream,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TimelineIssue {
+    pub kind: TimelineIssueKind,
+    pub reason: String,
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct RunInfo {
     pub id: RunId,
@@ -32,6 +50,8 @@ pub struct RunInfo {
     pub refresh_hz: Option<f32>,
     /// Widget-build tracing is on in the app (the run's actual state, not the wish).
     pub tracing: bool,
+    /// Active failures and known data loss, retained with the recorded run.
+    pub timeline_issues: Vec<TimelineIssue>,
     /// When tracing was on, oldest first: from the first time until the second, which is `None`
     /// while it is still on. Each time is when the app confirmed the change.
     pub tracing_periods: Vec<(SessionTime, Option<SessionTime>)>,

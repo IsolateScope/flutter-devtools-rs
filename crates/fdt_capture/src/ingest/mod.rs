@@ -74,6 +74,7 @@ pub(crate) enum Ingest {
     Sockets(Vec<SocketUpdate>),
     /// Slices and frame phases assembled from the VM timeline.
     Timeline(perf::TimelineBatch),
+    TimelineIssue(RunId, fdt_store::run::TimelineIssueKind, Option<String>),
     /// CPU samples fetched from the app.
     Cpu(perf::CpuBatch),
     /// The CPU profiler is off in this run's app.
@@ -156,6 +157,14 @@ impl Sink {
 
     pub(crate) fn send(&self, i: Ingest) {
         let _ = self.tx.send(SessionMsg::Ingest(self.conn, i));
+    }
+
+    pub(crate) fn timeline_issue(
+        &self,
+        kind: fdt_store::run::TimelineIssueKind,
+        reason: Option<String>,
+    ) {
+        self.send(Ingest::TimelineIssue(self.run, kind, reason));
     }
 
     pub(crate) fn log(&self, time_ms: i64, level: LogLevel, source: LogSource, text: String) {
@@ -333,7 +342,13 @@ impl Router {
             StreamEvent::ServiceExtensionAdded { isolate, rpc } if rpc == http::ENABLE_RPC => {
                 self.net.start(&isolate.id);
             }
-            StreamEvent::TimelineEvents { events } => self.perf.events(events),
+            StreamEvent::TimelineEvents { events, skipped } => {
+                if skipped > 0 {
+                    self.sink.get().timeline_issue(fdt_store::run::TimelineIssueKind::Decode,
+                        Some("Some timeline events could not be read and were skipped. Recorded data is incomplete.".into()));
+                }
+                self.perf.events(events);
+            }
             StreamEvent::Gc(g) if !self.group.is_empty() && g.isolate_group == self.group => {
                 let sink = self.sink.get();
                 if let Some((run, rec)) = self.gcs.record(&sink, &g) {

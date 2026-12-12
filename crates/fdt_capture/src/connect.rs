@@ -120,22 +120,33 @@ async fn read_refresh_rate(svc: &VmService, main: &str, timeout: Duration) -> Op
 }
 
 /// Makes the VM record the `Dart` and `Embedder` timeline streams, keeping what else is recorded.
-/// Failures are only logged: the timeline is a feature, not a requirement of connecting.
-async fn fix_timeline_flags(svc: &VmService, timeout: Duration) {
+/// Returns a visible diagnostic without preventing other tools from connecting.
+async fn fix_timeline_flags(svc: &VmService, timeout: Duration) -> Option<String> {
     let flags = match tokio::time::timeout(timeout, svc.get_vm_timeline_flags()).await {
         Ok(Ok(f)) => f,
-        Ok(Err(e)) => return log::debug!("getVMTimelineFlags failed: {e}"),
-        Err(_) => return log::debug!("getVMTimelineFlags timed out"),
+        Ok(Err(e)) => return Some(format!("Could not check timeline recording: {e}")),
+        Err(_) => return Some("Checking timeline recording timed out.".into()),
     };
-    let Some(want) = wanted_streams(&flags) else {
-        return;
-    };
-    let names: Vec<&str> = want.iter().map(String::as_str).collect();
-    match tokio::time::timeout(timeout, svc.set_vm_timeline_flags(&names)).await {
-        Ok(Ok(())) => {}
-        Ok(Err(e)) => log::warn!("setVMTimelineFlags failed: {e}"),
-        Err(_) => log::warn!("setVMTimelineFlags timed out"),
+    let missing: Vec<_> = ["Dart", "Embedder"]
+        .into_iter()
+        .filter(|s| {
+            !flags.available.iter().any(|a| a == s) && !flags.recorded.iter().any(|a| a == s)
+        })
+        .collect();
+    if let Some(want) = wanted_streams(&flags) {
+        let names: Vec<&str> = want.iter().map(String::as_str).collect();
+        match tokio::time::timeout(timeout, svc.set_vm_timeline_flags(&names)).await {
+            Ok(Ok(())) => {}
+            Ok(Err(e)) => return Some(format!("Could not enable timeline recording: {e}")),
+            Err(_) => return Some("Enabling timeline recording timed out.".into()),
+        }
     }
+    (!missing.is_empty()).then(|| {
+        format!(
+            "This VM does not expose the {} timeline streams.",
+            missing.join(" and ")
+        )
+    })
 }
 
 pub(crate) async fn run(
@@ -203,15 +214,19 @@ async fn connect_and_ingest(
 
         // Notifications that arrive while these run wait in the client's channel, in order.
         let listen = async {
+            let mut failures = Vec::new();
             for s in STREAMS {
                 if let Err(e) = svc.stream_listen(s).await {
                     if e == fdt_vm::rpc::RpcError::Closed {
                         return Err(e);
                     }
                     log::warn!("streamListen {s} failed: {e}");
+                    if matches!(s, "Extension" | "GC") {
+                        failures.push(format!("Could not subscribe to {s} events: {e}"));
+                    }
                 }
             }
-            Ok(())
+            Ok(failures)
         };
         let (isolate, listened, (calibration, connect_timeline_us)) = tokio::join!(
             svc.get_isolate(&main),
@@ -219,7 +234,7 @@ async fn connect_and_ingest(
             calibrate_clock(&svc, &main, cfg.calibration_timeout)
         );
         let isolate = isolate.map_err(Fail::rpc)?;
-        listened.map_err(Fail::rpc)?;
+        let stream_issues = listened.map_err(Fail::rpc)?;
         // Other isolates already running (not only `main`) that expose the HTTP profile.
         let mut profiled = Vec::new();
         for other in vm
@@ -237,7 +252,7 @@ async fn connect_and_ingest(
             }
         }
         let refresh_hz = read_refresh_rate(&svc, &main, cfg.refresh_timeout).await;
-        fix_timeline_flags(&svc, cfg.refresh_timeout).await;
+        let timeline_issue = fix_timeline_flags(&svc, cfg.refresh_timeout).await;
         Ok::<_, Fail>((
             client,
             notes,
@@ -249,6 +264,8 @@ async fn connect_and_ingest(
             profiled,
             refresh_hz,
             connect_timeline_us,
+            timeline_issue,
+            stream_issues,
         ))
     })
     .await;
@@ -263,6 +280,8 @@ async fn connect_and_ingest(
         profiled,
         refresh_hz,
         connect_timeline_us,
+        timeline_issue,
+        stream_issues,
     ) = match first {
         Ok(r) => r?,
         Err(_) => {
@@ -311,6 +330,12 @@ async fn connect_and_ingest(
         message: "The session closed.".into(),
         details: String::new(),
     })?;
+    sink.get()
+        .timeline_issue(fdt_store::run::TimelineIssueKind::Setup, timeline_issue);
+    sink.get().timeline_issue(
+        fdt_store::run::TimelineIssueKind::Subscription,
+        (!stream_issues.is_empty()).then(|| stream_issues.join(" ")),
+    );
     let fetcher = Arc::new(BodyFetcher::new(
         svc.clone(),
         sink.clone(),

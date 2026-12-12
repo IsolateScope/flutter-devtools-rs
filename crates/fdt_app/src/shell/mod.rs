@@ -1168,6 +1168,7 @@ impl Render for MainWindow {
             // replayed by a cached frame. Only its content, the title facet, is cached.
             .child(TitleBar::new().child(self.chrome.title.clone().cached(chrome::title_style())))
             .children(self.render_banner(cx))
+            .children(self.render_capture_warning(cx))
             .child(
                 div()
                     .flex()
@@ -1932,6 +1933,54 @@ mod tests {
             assert_eq!(s.current().page, Page::Tool(Tool::Performance));
             assert!(!s.history().can_go_back());
         });
+    }
+
+    #[gpui_kit::test]
+    fn capture_warning_updates_and_keeps_data_loss_visible(cx: &mut TestAppContext) {
+        use fdt_store::run::TimelineIssueKind as Kind;
+        let (_shell, cx, fake) = open_shell_fake(cx);
+        press(cx, "cmd-7", "ctrl-7");
+        cx.run_until_parked();
+        assert!(!exists(cx, "timeline-capture-warning"));
+        let (mut w, run) = crate::test_support::writer();
+        w.set_timeline_issue(
+            run,
+            Kind::Read,
+            Some("The request timed out. Retrying.".into()),
+        );
+        fake.snaps.send(w.publish()).unwrap();
+        cx.run_until_parked();
+        assert!(exists(cx, "timeline-capture-warning"));
+        let label = cx
+            .update(|window, _| {
+                window
+                    .find("timeline-capture-warning")
+                    .label()
+                    .map(str::to_string)
+            })
+            .unwrap();
+        assert!(label.contains("timed out") && label.contains("Retrying"));
+        w.set_timeline_issue(
+            run,
+            Kind::Decode,
+            Some("Unreadable events were skipped.".into()),
+        );
+        w.set_timeline_issue(run, Kind::Read, None);
+        fake.snaps.send(w.publish()).unwrap();
+        cx.run_until_parked();
+        let label = cx
+            .update(|window, _| {
+                window
+                    .find("timeline-capture-warning")
+                    .label()
+                    .map(str::to_string)
+            })
+            .unwrap();
+        assert!(label.contains("skipped") && !label.contains("Retrying"));
+        w.set_timeline_issue(run, Kind::Decode, None);
+        fake.snaps.send(w.publish()).unwrap();
+        cx.run_until_parked();
+        assert!(!exists(cx, "timeline-capture-warning"));
     }
 
     #[gpui_kit::test]

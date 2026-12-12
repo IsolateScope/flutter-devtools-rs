@@ -908,7 +908,7 @@ mod tests {
                     params: msg["params"].clone(),
                 };
                 match decode_notification(&n) {
-                    Some(StreamEvent::TimelineEvents { events }) => r.pushed.push(events),
+                    Some(StreamEvent::TimelineEvents { events, .. }) => r.pushed.push(events),
                     Some(StreamEvent::Extension { kind, data, .. }) if kind == "Flutter.Frame" => {
                         r.frames.push((
                             data["number"].as_u64().unwrap(),

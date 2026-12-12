@@ -36,7 +36,9 @@ and tested in CI.
 - **Timeline**: one zoomable page with frames, requests, logs, route changes, GC and janky-frame
   findings on the same time axis. Click anything to jump to the same moment in the other tools.
   Drag across the page to set the time range; double-click its ruler to clear it. The UI and
-  raster threads themselves are on the Performance tool's Raw trace tab.
+  raster threads themselves are on the Performance tool's Raw trace tab. A warning on tool pages
+  explains detected capture failures, skipped unreadable events and catch-up gaps. Read failures
+  retry automatically; warnings about known data loss stay with the recorded run.
 - **Memory**: a live chart of the app's heap, capacity, external memory and RSS with its garbage
   collections; class counts on demand; and heap snapshots you take yourself (the app pauses while
   one is written) that fdt analyses for leaked objects with the path that keeps each one alive,

@@ -697,7 +697,8 @@ mod tests {
         })))
         .unwrap();
         match ev {
-            StreamEvent::TimelineEvents { events } => {
+            StreamEvent::TimelineEvents { events, skipped } => {
+                assert_eq!(skipped, 1);
                 assert_eq!(events.len(), 1);
                 assert_eq!(events[0].ts_us, 7);
             }

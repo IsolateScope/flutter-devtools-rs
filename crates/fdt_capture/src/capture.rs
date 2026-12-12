@@ -486,6 +486,7 @@ impl Session {
             }
             Ingest::NetReady(f) => self.net.set_fetcher(Some(f)),
             Ingest::Timeline(b) => perf::store(w, b, recording),
+            Ingest::TimelineIssue(run, kind, reason) => w.set_timeline_issue(run, kind, reason),
             Ingest::Cpu(b) => perf::store_cpu(w, b, recording),
             Ingest::CpuStatus(run, status) => w.set_cpu_status(run, status),
             Ingest::PerfReady(p) => {

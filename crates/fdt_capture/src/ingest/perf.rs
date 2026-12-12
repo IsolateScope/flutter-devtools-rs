@@ -14,6 +14,7 @@ use fdt_store::SessionWriter;
 use fdt_store::clock::RunClock;
 use fdt_store::cpu::{CpuSample, CpuStatus, FunctionId};
 use fdt_store::frames::{RasterPhase, UiPhases};
+use fdt_store::run::TimelineIssueKind;
 use fdt_store::time::{RunId, SessionTime};
 use fdt_store::timeline::{Slice, SliceCat, TrackId, TrackKind};
 use fdt_vm::flutter::PROFILE_USER_WIDGET_BUILDS;
@@ -498,6 +499,7 @@ async fn fetch_cpu(
 /// the app is in afterwards (`Some(false)` when it could not be changed), or `None` when the
 /// connection closed.
 async fn apply_tracing(
+    shared: &SharedSink,
     svc: &VmService,
     cfg: &PerfConfig,
     cpu: &Cpu,
@@ -536,10 +538,21 @@ async fn apply_tracing(
         }
         if !*stream_mode {
             match svc.stream_listen("Timeline").await {
-                Ok(()) => *stream_mode = true,
+                Ok(()) => {
+                    *stream_mode = true;
+                    shared.get().timeline_issue(TimelineIssueKind::Stream, None);
+                }
                 Err(RpcError::Closed) => return None,
                 // Tracing is on, and the timeline is still polled (it holds few frames).
-                Err(e) => log::warn!("streamListen Timeline failed: {e}"),
+                Err(e) => {
+                    log::warn!("streamListen Timeline failed: {e}");
+                    shared.get().timeline_issue(
+                        TimelineIssueKind::Stream,
+                        Some(format!(
+                            "Could not stream widget-build events; polling may miss events: {e}"
+                        )),
+                    );
+                }
             }
         }
         return Some(true);
@@ -571,6 +584,9 @@ async fn apply_tracing(
             Err(RpcError::Closed) => return None,
             Err(e) => log::debug!("getVMTimelineMicros failed: {e}"),
         }
+    }
+    if !actual {
+        shared.get().timeline_issue(TimelineIssueKind::Stream, None);
     }
     Some(actual)
 }
@@ -605,15 +621,22 @@ async fn run(
                     Err(RpcError::Closed) => return,
                     Err(e) => {
                         log::debug!("getVMTimelineMicros failed: {e}");
+                        shared.get().timeline_issue(TimelineIssueKind::Clock,
+                            Some(format!("Timeline clock could not be read. Retrying: {e}")));
                         continue;
                     }
                 };
+                shared.get().timeline_issue(TimelineIssueKind::Clock, None);
                 if now < next {
                     continue;
                 }
                 // Beyond what the VM could still hold: start later (a gap, so the assembler
                 // starts over).
-                next = next.max(now - MAX_CATCH_UP_US);
+                if next < now - MAX_CATCH_UP_US {
+                    shared.get().timeline_issue(TimelineIssueKind::Gap,
+                        Some("Timeline capture fell behind; older events were skipped. Recorded data has a gap.".into()));
+                    next = now - MAX_CATCH_UP_US;
+                }
                 while next <= now {
                     let extent = (now - next).min(MAX_POLL_EXTENT_US);
                     let chunk = match svc.get_vm_timeline(next, extent, cfg.call_timeout).await {
@@ -622,10 +645,15 @@ async fn run(
                         // The window stays: the next tick asks for it again, and more.
                         Err(e) => {
                             log::warn!("getVMTimeline failed; retrying the same window: {e}");
+                            shared.get().timeline_issue(TimelineIssueKind::Read,
+                                Some(format!("Timeline data could not be read. Retrying the same time range: {e}")));
                             break;
                         }
                     };
+                    shared.get().timeline_issue(TimelineIssueKind::Read, None);
                     if chunk.skipped > 0 {
+                        shared.get().timeline_issue(TimelineIssueKind::Decode,
+                            Some("Some timeline events could not be read and were skipped. Recorded data is incomplete.".into()));
                         log::debug!("skipped {} unreadable timeline events", chunk.skipped);
                     }
                     let sink = shared.get();
@@ -652,7 +680,7 @@ async fn run(
             } => match msg {
                 None => return,
                 Some(Msg::SetTracing(on)) => {
-                    let Some(actual) = apply_tracing(&svc, &cfg, &cpu, on, &mut stream_mode, &mut next).await else {
+                    let Some(actual) = apply_tracing(&shared, &svc, &cfg, &cpu, on, &mut stream_mode, &mut next).await else {
                         return;
                     };
                     pipe.reset();
@@ -669,7 +697,7 @@ async fn run(
                         && *cpu.main.lock().unwrap() == isolate
                     {
                         let streamed = stream_mode;
-                        let Some(actual) = apply_tracing(&svc, &cfg, &cpu, true, &mut stream_mode, &mut next).await else {
+                        let Some(actual) = apply_tracing(&shared, &svc, &cfg, &cpu, true, &mut stream_mode, &mut next).await else {
                             return;
                         };
                         if stream_mode != streamed {
@@ -698,6 +726,10 @@ async fn run(
                         }
                     }
                     let sink = shared.get();
+                    if stream_mode {
+                        sink.timeline_issue(TimelineIssueKind::Read, None);
+                        sink.timeline_issue(TimelineIssueKind::Clock, None);
+                    }
                     if let Some(b) = pipe.feed(&sink, events, None) {
                         sink.send(Ingest::Timeline(b));
                     }

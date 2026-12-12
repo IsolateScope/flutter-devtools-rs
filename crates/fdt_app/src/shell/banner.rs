@@ -1,4 +1,4 @@
-//! The banner under the title bar that says the app went away and the data is kept.
+//! Connection and incomplete-capture warnings under the title bar.
 
 use crate::actions::{ConnectToApp, StopWaiting};
 use crate::nav::Page;
@@ -92,4 +92,50 @@ impl MainWindow {
                 .into_any_element(),
         )
     }
+
+    pub(super) fn render_capture_warning(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        if !matches!(self.current().page, Page::Tool(_)) {
+            return None;
+        }
+        let text = capture_warning_copy(self.session.read(cx).snapshot())?;
+        let t = cx.tokens();
+        Some(
+            div()
+                .id("timeline-capture-warning")
+                .test_support()
+                .aria_label(SharedString::from(text.clone()))
+                .flex()
+                .items_center()
+                .gap(space::S8)
+                .flex_none()
+                .px(space::S16)
+                .py(space::S8)
+                .bg(t.warning.with_alpha(alpha::ACTIVE_ROW))
+                .border_b(layout::BORDER)
+                .border_color(Hsla::from(t.border))
+                .text_size(font::BODY)
+                .text_color(Hsla::from(t.text))
+                .child(
+                    Icon::new(icons::WARNING)
+                        .size(layout::ICON_MD)
+                        .text_color(Hsla::from(t.warning)),
+                )
+                .child(div().flex_1().min_w_0().child(text))
+                .into_any_element(),
+        )
+    }
+}
+
+fn capture_warning_copy(snapshot: &fdt_store::Snapshot) -> Option<String> {
+    let reasons: Vec<_> = snapshot
+        .runs
+        .iter()
+        .flat_map(|run| {
+            run.timeline_issues
+                .iter()
+                .map(move |issue| format!("{} (run {}): {}", run.app.name, run.id.0, issue.reason))
+        })
+        .collect();
+    (!reasons.is_empty())
+        .then(|| format!("Timeline capture may be incomplete. {}", reasons.join(" ")))
 }
