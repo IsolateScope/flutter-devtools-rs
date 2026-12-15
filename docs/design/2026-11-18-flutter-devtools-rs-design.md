@@ -150,7 +150,6 @@ The user chose **B**. Plain B loses your place when you switch tools, which is o
 - Out of scope for this project: the widget sandbox and the device matrix. Each is a separate later project.
 - Layout: B with the four additions.
 - UI framework: GPUI with `gpui-component`.
-- Process: Sonnet subagents implement and review each task. Opus does the final review.
 - **Open source** in a public repository. The licence was left to the designer; see §12.1.
 - The author has **Windows and Linux machines** and checks every milestone on them.
 - The author has, or will have, an **Apple Developer ID and a Windows code-signing certificate** for release builds.
