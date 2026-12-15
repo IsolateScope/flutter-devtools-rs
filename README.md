@@ -62,7 +62,8 @@ Each release lists these files, plus `SHA256SUMS` to check them:
 Every release is marked as a pre-release.
 
 - **macOS:** open the DMG with a double-click and drag fdt to Applications. The app is signed with a
-  Developer ID and notarized by Apple, so it opens without a Gatekeeper warning.
+  Developer ID and notarized by Apple, so it opens without the unidentified-developer warning (macOS
+  may still show its one-time "downloaded from the Internet" prompt).
 - **Windows:** unzip it and run `fdt.exe`. The build is not signed yet, so SmartScreen may show
   "Windows protected your PC". Click "More info", then "Run anyway".
 - **Linux:** unpack the archive and run `bin/fdt`. It needs glibc 2.39 or newer (Ubuntu 24.04 or

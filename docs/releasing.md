@@ -6,7 +6,7 @@ It builds the app for macOS, Windows and Linux and attaches the files to a GitHu
 | File | What it is |
 | --- | --- |
 | `fdt-<version>-macos-universal.dmg` | Universal (arm64 and x86_64) app, signed with a Developer ID, notarized and stapled |
-| `fdt-<version>-windows-x86_64.zip` | `fdt.exe` and a README. Not signed |
+| `fdt-<version>-windows-x86_64.zip` | `fdt.exe`, `LICENSE` and a README. Not signed |
 | `fdt-<version>-linux-x86_64.tar.gz` | Binary, desktop entry, icons and a README. Needs glibc 2.39 or newer |
 | `SHA256SUMS` | SHA-256 of the three files above |
 
@@ -27,7 +27,7 @@ Every release the workflow creates is marked as a pre-release.
 1. Set `version` under `[workspace.package]` in `Cargo.toml` (also update `Cargo.lock`, for example
    with `cargo check`), and merge the change to `master`. `scripts/release-version.sh` prints the
    version the workflow will use, and `scripts/release-version.sh vX.Y.Z` checks a tag against it.
-2. Run the workflow by hand on `master` (the dry run above) and wait for all three jobs to pass.
+2. Run the workflow by hand on `master` (the dry run above) and wait for the macOS, Windows and Linux jobs to pass.
 3. Download the `macos`, `windows` and `linux` artifacts from the run and check them:
 
    ```
@@ -52,8 +52,9 @@ Every release the workflow creates is marked as a pre-release.
 
 ## Secrets
 
-The macOS job reads these repository secrets. Their values are never printed and never written to
-the workspace; the keychain and the key file are deleted at the end of the job.
+The macOS job runs in the `release` environment (see "Protecting the signing secrets" below) and
+reads five of these secrets. Their values are never printed and never written to the workspace; the
+keychain and the key file are deleted at the end of the job.
 
 | Secret | What it holds | Where it comes from |
 | --- | --- | --- |
@@ -62,13 +63,28 @@ the workspace; the keychain and the key file are deleted at the end of the job.
 | `APPLE_API_KEY_P8` | The text of the App Store Connect API key (`.p8` file) used for notarization | App Store Connect, Users and Access, Integrations |
 | `APPLE_API_KEY_ID` | The ID of that API key | The same page |
 | `APPLE_API_ISSUER_ID` | The issuer ID of the account | The same page |
-| `APPLE_TEAM_ID` | The Apple Developer team ID | Apple Developer account, Membership details. The workflow does not read it today |
+| `APPLE_TEAM_ID` | The Apple Developer team ID | Apple Developer account, Membership details. The workflow does not read it today, so it is not one of the five |
 
 The name of the certificate holder is what Gatekeeper shows as the developer when someone opens the
 app.
 
 To encode the certificate for `MACOS_CERT_P12`, run `base64 -i cert.p12 | pbcopy` and paste the
 result into the secret.
+
+## Protecting the signing secrets
+
+Repository-level secrets can be read by a workflow run on any branch that can push. To limit them to
+releases, do this once in the repository settings:
+
+1. Create an environment named `release` (Settings, Environments). The macOS job declares
+   `environment: release`, so it is the only job that can read the secrets stored there.
+2. In the environment's deployment branches and tags rules, allow only the branch `master` and the
+   tag pattern `v*`.
+3. Store the five macOS secrets (`MACOS_CERT_P12`, `MACOS_CERT_PASSWORD`, `APPLE_API_KEY_P8`,
+   `APPLE_API_KEY_ID`, `APPLE_API_ISSUER_ID`) as environment secrets of `release`, then delete the
+   repository-level copies.
+4. Add a tag ruleset (Settings, Rules, Rulesets) for the pattern `v*` that restricts who can create
+   those tags, so only maintainers can start a release build.
 
 ## Renewing the certificate
 
@@ -85,8 +101,10 @@ keep working: the notarization ticket is stapled to the DMG. Run the dry run bef
 - **Notarization is rejected.** The job prints the `notarytool` log. Read it for the files Apple
   objects to, usually a binary that is not signed with the hardened runtime and a secure timestamp.
   To read it again later, run `xcrun notarytool log <submission-id>` with the same API key.
-- **"A release for the tag already exists".** The workflow never overwrites a release. Delete the
-  draft release (and the tag if you want to rebuild from a new commit), then run it again.
+- **The release job fails because the tag already has a release.** The workflow never overwrites a
+  release, so the create step fails when a published release for the tag exists. Delete that release
+  (and the tag if you want to rebuild from a new commit), then run it again. Re-running the workflow
+  for a tag whose draft already exists may create a second draft; delete the extra one.
 - **The signing step fails before the build.** Check that `MACOS_CERT_P12` is base64 of the `.p12`
   and that it holds the private key as well as the certificate. A certificate without its key
   cannot sign.
