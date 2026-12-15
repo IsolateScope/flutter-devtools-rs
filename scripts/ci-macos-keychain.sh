@@ -17,11 +17,11 @@ mode=$1
 if [ -n "${RUNNER_TEMP:-}" ]; then
   dir=$RUNNER_TEMP
 else
-  dir=${TMPDIR:-/tmp}/fdt-ci-keychain-$(id -u)
+  dir=${TMPDIR:-/tmp}/isolatescope-ci-keychain-$(id -u)
 fi
-keychain=$dir/fdt-release.keychain-db
-saved_list=$dir/fdt-release.keychain-list
-p12=$dir/fdt-release-cert.p12
+keychain=$dir/isolatescope-release.keychain-db
+saved_list=$dir/isolatescope-release.keychain-list
+p12=$dir/isolatescope-release-cert.p12
 
 teardown() {
   rm -f "$p12"

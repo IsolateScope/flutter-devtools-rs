@@ -1,4 +1,4 @@
-package dev.fdt.jank_lab
+package io.github.isolatescope.jank_lab
 
 import io.flutter.embedding.android.FlutterActivity
 

@@ -10,8 +10,8 @@ if [ "$(uname -s)" != Darwin ]; then
 fi
 
 script=scripts/bundle-macos.sh
-app=target/release/bundle/fdt.app
-bin=$app/Contents/MacOS/fdt
+app=target/release/bundle/IsolateScope.app
+bin=$app/Contents/MacOS/isolatescope
 failures=0
 
 fail() { echo "FAIL: $1" >&2; failures=$((failures + 1)); }
@@ -22,10 +22,10 @@ cargo_version=$(sed -n '/^\[workspace.package\]/,/^\[/s/^version *= *"\(.*\)"/\1
 # Case A: no flags builds a locally signed bundle for this Mac.
 "$script"
 id=$(plutil -extract CFBundleIdentifier raw "$app/Contents/Info.plist")
-if [ "$id" = io.github.isolatescope.fdt ]; then
+if [ "$id" = io.github.isolatescope.isolatescope ]; then
   pass "bundle identifier is $id"
 else
-  fail "bundle identifier: got '$id', expected 'io.github.isolatescope.fdt'"
+  fail "bundle identifier: got '$id', expected 'io.github.isolatescope.isolatescope'"
 fi
 if codesign --verify --strict "$app"; then
   pass "default bundle passes codesign verification"
@@ -33,10 +33,10 @@ else
   fail "default bundle failed codesign verification"
 fi
 out=$("$bin" --version)
-if [ "$out" = "fdt $cargo_version" ]; then
+if [ "$out" = "isolatescope $cargo_version" ]; then
   pass "bundled binary prints '$out'"
 else
-  fail "bundled binary --version: got '$out', expected 'fdt $cargo_version'"
+  fail "bundled binary --version: got '$out', expected 'isolatescope $cargo_version'"
 fi
 
 # An unknown flag exits 2 and the usage line lists all three flags.

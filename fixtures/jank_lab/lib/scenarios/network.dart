@@ -10,7 +10,7 @@ import '../fixture_server.dart';
 /// Provokes network traffic against a loopback [FixtureServer]: a JSON GET, a
 /// failing POST (500), a slow image, a 256 KiB download, a burst of 100
 /// requests and a WebSocket that sends a ping every 2 s. Expect all of it in
-/// the fdt Network tool.
+/// the IsolateScope Network tool.
 class NetworkScreen extends StatefulWidget {
   const NetworkScreen({super.key});
 

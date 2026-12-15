@@ -1,18 +1,18 @@
-fdt - a fast, native Flutter DevTools
-=====================================
+IsolateScope - a fast, native Flutter DevTools
+==============================================
 
 Run
 ---
-    bin/fdt
-    bin/fdt --version
-    bin/fdt --connect <vm-service-url>
+    bin/isolatescope
+    bin/isolatescope --version
+    bin/isolatescope --connect <vm-service-url>
 
 Requirements
 ------------
 This build needs glibc 2.39 or newer: Ubuntu 24.04, Fedora 40 or later, or a
 distribution of the same age or newer.
 
-fdt links these libraries at run time; install them with your package manager.
+IsolateScope links these libraries at run time; install them with your package manager.
 On Ubuntu or Debian:
 
     sudo apt-get install -y libxkbcommon0 libxkbcommon-x11-0 libwayland-client0 \
@@ -23,22 +23,22 @@ libx11-xcb, libxcb, libfontconfig and libfreetype. Other distributions name
 them differently (Fedora: libxkbcommon, libxkbcommon-x11, libwayland-client,
 vulkan-loader, libX11-xcb, libxcb, fontconfig, freetype).
 
-fdt draws with Vulkan, so you also need a Vulkan driver for your GPU, not only
+IsolateScope draws with Vulkan, so you also need a Vulkan driver for your GPU, not only
 the loader. On Ubuntu or Debian, mesa-vulkan-drivers covers most GPUs; use your
 GPU vendor's driver if you have one.
 
 Desktop entry and icons
 -----------------------
-To get fdt in your application menu, copy the share/ folder into your user
-data directory:
+To get IsolateScope in your application menu, copy the share/ folder into
+your user data directory:
 
     mkdir -p ~/.local/share
     cp -r share/* ~/.local/share/
 
-The desktop entry starts "fdt" from your PATH, so also put bin/fdt on it, for
-example:
+The desktop entry starts "isolatescope" from your PATH, so also put
+bin/isolatescope on it, for example:
 
     mkdir -p ~/.local/bin
-    cp bin/fdt ~/.local/bin/
+    cp bin/isolatescope ~/.local/bin/
 
 Licence: see LICENSE.

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 /// Provokes a very deep and very wide widget tree: [depth] nested `Padding`
-/// widgets around a `Wrap` of many tiny leaves. Expect it to stress the fdt
+/// widgets around a `Wrap` of many tiny leaves. Expect it to stress the IsolateScope
 /// Inspector's tree loading and virtualization.
 class DeepTreeScreen extends StatelessWidget {
   const DeepTreeScreen({super.key, this.depth = 200, this.nodes = 50000});

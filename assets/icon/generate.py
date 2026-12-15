@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""Generate the fdt app icon SVGs: a rocket climbing out of a swooping exhaust trail.
+"""Generate the IsolateScope app icon SVGs: a rocket climbing out of a swooping exhaust trail.
 
     python3 assets/icon/generate.py      # writes the SVGs next to this file; build.sh renders them
 
 Outputs:
-  fdt-icon.svg              macOS: the rocket on the graphite plate, 1024 canvas with Apple's margin
-  fdt-icon-small.svg        the same for 16 and 32 px: no stars, no speed streak
-  fdt-icon-flat.svg         Windows and Linux: rocket and trail alone on transparency, filling the canvas
-  fdt-icon-flat-small.svg   the same for 16 and 32 px
+  isolatescope-icon.svg              macOS: the rocket on the graphite plate, 1024 canvas with Apple's margin
+  isolatescope-icon-small.svg        the same for 16 and 32 px: no stars, no speed streak
+  isolatescope-icon-flat.svg         Windows and Linux: rocket and trail alone on transparency, filling the canvas
+  isolatescope-icon-flat-small.svg   the same for 16 and 32 px
   layers/*.svg              Icon Composer layers for macOS 26+ (stars, trail, rocket); no plate, no blur.
                             Set the background in Icon Composer to the plate gradient below.
 """
@@ -16,7 +16,7 @@ from pathlib import Path
 
 OUT = Path(__file__).resolve().parent
 
-# Plate gradient, bottom to top (fdt_ui tokens `bg` and `elevated`, dark theme).
+# Plate gradient, bottom to top (isolatescope_ui tokens `bg` and `elevated`, dark theme).
 PLATE_BOTTOM, PLATE_TOP = "#0D0E11", "#1A1C22"
 
 # The trail is a quadratic curve; the rocket sits on its end, pointing along it.
@@ -190,10 +190,10 @@ def main():
     for old in layers.glob("*.svg"):
         old.unlink()
     files = {
-        "fdt-icon.svg": plated(False),
-        "fdt-icon-small.svg": plated(True),
-        "fdt-icon-flat.svg": flat(False),
-        "fdt-icon-flat-small.svg": flat(True),
+        "isolatescope-icon.svg": plated(False),
+        "isolatescope-icon-small.svg": plated(True),
+        "isolatescope-icon-flat.svg": flat(False),
+        "isolatescope-icon-flat-small.svg": flat(True),
         "layers/1-stars.svg": svg(stars(), effects=False),
         "layers/2-trail.svg": svg(trail(False, streak=True), effects=False),
         "layers/3-rocket.svg": svg(rocket(False), effects=False),

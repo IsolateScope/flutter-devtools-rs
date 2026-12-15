@@ -13,15 +13,15 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
 version=9.9.9
-top="fdt-$version-linux-x86_64"
+top="isolatescope-$version-linux-x86_64"
 archive="$work/out/$top.tar.gz"
 
-printf '#!/bin/sh\necho dummy\n' > "$work/fdt"
-chmod 755 "$work/fdt"
+printf '#!/bin/sh\necho dummy\n' > "$work/isolatescope"
+chmod 755 "$work/isolatescope"
 
 # A valid run produces the archive and exits 0.
 status=0
-out=$("$script" "$work/fdt" "$version" "$work/out" 2>&1) || status=$?
+out=$("$script" "$work/isolatescope" "$version" "$work/out" 2>&1) || status=$?
 if [ "$status" -eq 0 ] && [ -f "$archive" ]; then
   pass "archive $top.tar.gz created"
 else
@@ -31,9 +31,9 @@ fi
 if [ -f "$archive" ]; then
   listing=$(tar -tzf "$archive")
 
-  expected=("$top/bin/fdt" "$top/share/applications/fdt.desktop" "$top/LICENSE" "$top/README.txt")
+  expected=("$top/bin/isolatescope" "$top/share/applications/io.github.isolatescope.isolatescope.desktop" "$top/LICENSE" "$top/README.txt")
   for size in 16 24 32 48 64 128 256 512; do
-    expected+=("$top/share/icons/hicolor/${size}x${size}/apps/fdt.png")
+    expected+=("$top/share/icons/hicolor/${size}x${size}/apps/isolatescope.png")
   done
   for path in "${expected[@]}"; do
     if grep -qxF "$path" <<<"$listing"; then
@@ -50,14 +50,14 @@ if [ -f "$archive" ]; then
     pass "single top folder, no ./ prefixes"
   fi
 
-  # Modes: bin/fdt 755, other files 644.
+  # Modes: bin/isolatescope 755, other files 644.
   verbose=$(tar -tvzf "$archive")
-  if grep -E " $top/bin/fdt$" <<<"$verbose" | grep -q '^-rwxr-xr-x'; then
-    pass "bin/fdt is mode 755"
+  if grep -E " $top/bin/isolatescope$" <<<"$verbose" | grep -q '^-rwxr-xr-x'; then
+    pass "bin/isolatescope is mode 755"
   else
-    fail "bin/fdt is not -rwxr-xr-x: $(grep -E " $top/bin/fdt$" <<<"$verbose")"
+    fail "bin/isolatescope is not -rwxr-xr-x: $(grep -E " $top/bin/isolatescope$" <<<"$verbose")"
   fi
-  bad=$(grep '^-' <<<"$verbose" | grep -v " $top/bin/fdt$" | grep -v '^-rw-r--r--' || true)
+  bad=$(grep '^-' <<<"$verbose" | grep -v " $top/bin/isolatescope$" | grep -v '^-rw-r--r--' || true)
   if [ -z "$bad" ]; then
     pass "other files are mode 644"
   else
@@ -67,24 +67,24 @@ if [ -f "$archive" ]; then
   # The desktop entry has the fixed values and validates when the tool exists.
   mkdir "$work/x"
   tar -xzf "$archive" -C "$work/x"
-  desktop="$work/x/$top/share/applications/fdt.desktop"
-  for line in 'Name=fdt' 'Comment=A fast, native Flutter DevTools' 'Exec=fdt' 'Icon=fdt' 'Categories=Development;Debugger;'; do
+  desktop="$work/x/$top/share/applications/io.github.isolatescope.isolatescope.desktop"
+  for line in 'Name=IsolateScope' 'Comment=A fast, native Flutter DevTools' 'Exec=isolatescope' 'Icon=isolatescope' 'Categories=Development;Debugger;'; do
     if grep -qxF "$line" "$desktop"; then
-      pass "fdt.desktop has $line"
+      pass "io.github.isolatescope.isolatescope.desktop has $line"
     else
-      fail "fdt.desktop is missing $line"
+      fail "io.github.isolatescope.isolatescope.desktop is missing $line"
     fi
   done
   if command -v desktop-file-validate >/dev/null 2>&1; then
     if desktop-file-validate "$desktop"; then
       pass "desktop-file-validate"
     else
-      fail "desktop-file-validate rejected fdt.desktop"
+      fail "desktop-file-validate rejected io.github.isolatescope.isolatescope.desktop"
     fi
   else
     echo "skip: desktop-file-validate not installed"
   fi
-  for needle in 'glibc 2.39' 'libxkbcommon' 'libvulkan' 'bin/fdt' '~/.local/share'; do
+  for needle in 'glibc 2.39' 'libxkbcommon' 'libvulkan' 'bin/isolatescope' '~/.local/share'; do
     if grep -qF "$needle" "$work/x/$top/README.txt"; then
       pass "README.txt mentions $needle"
     else

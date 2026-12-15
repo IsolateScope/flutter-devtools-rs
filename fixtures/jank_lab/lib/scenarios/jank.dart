@@ -7,7 +7,7 @@ import '../ext.dart';
 /// Provokes frames over budget on both threads. `HeavyBuildPanel` busy-waits
 /// in `build` while an animation keeps frames coming (UI-thread jank), and the
 /// "Raster heavy" switch stacks blurred, translucent layers (raster jank).
-/// Expect it in the fdt Performance tool's frame chart and the CPU profiler.
+/// Expect it in the IsolateScope Performance tool's frame chart and the CPU profiler.
 class JankScreen extends StatefulWidget {
   const JankScreen({super.key});
 

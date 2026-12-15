@@ -1,8 +1,8 @@
 [Desktop Entry]
 Type=Application
-Name=fdt
+Name=IsolateScope
 Comment=A fast, native Flutter DevTools
-Exec=fdt
-Icon=fdt
+Exec=isolatescope
+Icon=isolatescope
 Terminal=false
 Categories=Development;Debugger;

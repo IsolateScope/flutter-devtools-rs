@@ -1,7 +1,7 @@
 //! Embeds the icon and version info in `isolatescope.exe`. Does nothing for other targets.
 
 fn main() {
-    println!("cargo:rerun-if-changed=../../assets/icon/windows/fdt.ico");
+    println!("cargo:rerun-if-changed=../../assets/icon/windows/isolatescope.ico");
     #[cfg(windows)]
     embed_windows_resources();
 }
@@ -12,7 +12,7 @@ fn embed_windows_resources() {
         return;
     }
     let mut res = winresource::WindowsResource::new();
-    res.set_icon("../../assets/icon/windows/fdt.ico")
+    res.set_icon("../../assets/icon/windows/isolatescope.ico")
         .set("ProductName", "IsolateScope")
         .set("FileDescription", "A fast, native Flutter DevTools")
         .set("OriginalFilename", "isolatescope.exe");

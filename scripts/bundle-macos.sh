@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Build fdt.app: a release build wrapped in an app bundle with the icon. By default it targets this
+# Build IsolateScope.app: a release build wrapped in an app bundle with the icon. By default it targets this
 # Mac and is signed ad hoc so it runs locally (daily use on the author's machine). The release
 # pipeline (DMG, notarization; see docs/releasing.md) uses the flags below.
 #
-#   scripts/bundle-macos.sh                    # builds target/release/bundle/fdt.app
+#   scripts/bundle-macos.sh                    # builds target/release/bundle/IsolateScope.app
 #   scripts/bundle-macos.sh --install          # ...and copies it to /Applications (replacing an older copy)
 #   scripts/bundle-macos.sh --universal        # arm64 + x86_64 binary (macOS 11.0 minimum) instead of host-only
 #   scripts/bundle-macos.sh --sign <identity>  # sign with a Developer ID identity (hardened runtime, secure
@@ -11,8 +11,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-BUNDLE_ID="io.github.isolatescope.fdt"
-NAME="fdt"
+BUNDLE_ID="io.github.isolatescope.isolatescope"
+NAME="IsolateScope"
 
 usage="usage: scripts/bundle-macos.sh [--universal] [--sign <identity>] [--install]"
 install=false
@@ -37,25 +37,25 @@ done
 if $universal; then
   export MACOSX_DEPLOYMENT_TARGET=11.0
   for triple in aarch64-apple-darwin x86_64-apple-darwin; do
-    cargo build --release --locked --target "$triple" -p fdt_app
+    cargo build --release --locked --target "$triple" -p isolatescope_app
   done
-  binary=target/fdt-universal
+  binary=target/isolatescope-universal
   lipo -create -output "$binary" \
-    target/aarch64-apple-darwin/release/fdt target/x86_64-apple-darwin/release/fdt
+    target/aarch64-apple-darwin/release/isolatescope target/x86_64-apple-darwin/release/isolatescope
 else
-  cargo build --release --locked -p fdt_app
-  binary=target/release/fdt
+  cargo build --release --locked -p isolatescope_app
+  binary=target/release/isolatescope
 fi
 version=$(sed -n '/^\[workspace.package\]/,/^\[/s/^version *= *"\(.*\)"/\1/p' Cargo.toml)
 
-icns=assets/icon/macos/fdt.icns
+icns=assets/icon/macos/isolatescope.icns
 [ -f "$icns" ] || assets/icon/build.sh
 
 app=target/release/bundle/$NAME.app
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
-cp "$binary" "$app/Contents/MacOS/fdt"
-cp "$icns" "$app/Contents/Resources/fdt.icns"
+cp "$binary" "$app/Contents/MacOS/isolatescope"
+cp "$icns" "$app/Contents/Resources/isolatescope.icns"
 
 cat > "$app/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
@@ -64,8 +64,8 @@ cat > "$app/Contents/Info.plist" <<PLIST
 <dict>
   <key>CFBundleDevelopmentRegion</key><string>en</string>
   <key>CFBundleDisplayName</key><string>$NAME</string>
-  <key>CFBundleExecutable</key><string>fdt</string>
-  <key>CFBundleIconFile</key><string>fdt</string>
+  <key>CFBundleExecutable</key><string>isolatescope</string>
+  <key>CFBundleIconFile</key><string>isolatescope</string>
   <key>CFBundleIdentifier</key><string>$BUNDLE_ID</string>
   <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
   <key>CFBundleName</key><string>$NAME</string>
@@ -92,8 +92,8 @@ echo "built $app ($version)"
 
 if $install; then
   dest=/Applications/$NAME.app
-  if pgrep -xq fdt; then
-    echo "fdt is running; quit it first so the copy in /Applications can be replaced" >&2
+  if pgrep -xq isolatescope; then
+    echo "IsolateScope is running; quit it first so the copy in /Applications can be replaced" >&2
     exit 1
   fi
   rm -rf "$dest"

@@ -4,7 +4,7 @@
 #   scripts/jank-lab-it.sh [debug|profile]
 #
 # Starts `flutter run --machine` for the fixture in its own process group, reads the VM service
-# URL from the daemon's `app.debugPort` event, runs crates/fdt_capture/tests/jank_lab_live.rs,
+# URL from the daemon's `app.debugPort` event, runs crates/isolatescope_capture/tests/jank_lab_live.rs,
 # then stops only the app it started (daemon `app.stop`, then that process group on timeout).
 # Exits with the test's status.
 set -euo pipefail
@@ -20,9 +20,9 @@ root="$(cd "$(dirname "$0")/.." && pwd)"
 # Keep the macOS window above others: a covered window draws no frames.
 export JANK_LAB_FLOAT=1
 # The CPU and raster attribution checks depend on the machine. They fail the run locally, and only
-# report on hosted CI runners, which draw in software on two cores (set FDT_BUDGETS to override).
+# report on hosted CI runners, which draw in software on two cores (set ISOLATESCOPE_BUDGETS to override).
 if [ -z "${CI:-}" ]; then
-  export FDT_BUDGETS="${FDT_BUDGETS:-strict}"
+  export ISOLATESCOPE_BUDGETS="${ISOLATESCOPE_BUDGETS:-strict}"
 fi
 case "$(uname -s)" in
   Darwin) device=macos ;;
@@ -83,9 +83,9 @@ done
 [ -n "$uri" ] || { echo "timed out waiting for the VM service" >&2; exit 1; }
 sleep 2 # let the first frame and main() settle
 
-export FDT_JANK_LAB=1
-export FDT_JANK_LAB_VM_URI="$uri"
+export ISOLATESCOPE_JANK_LAB=1
+export ISOLATESCOPE_JANK_LAB_VM_URI="$uri"
 cd "$root"
 status=0
-cargo test -p fdt_capture --test jank_lab_live -- --ignored --nocapture || status=$?
+cargo test -p isolatescope_capture --test jank_lab_live -- --ignored --nocapture || status=$?
 exit "$status"
