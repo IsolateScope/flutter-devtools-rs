@@ -26,6 +26,7 @@ futures-util = "0.3"
 url = "2"
 tokio-tungstenite = { version = "0.30.0", default-features = false, features = ["connect"] }
 base64 = "0.22"
+winresource = "0.1"
 
 [profile.release]
 debug = "line-tables-only"
