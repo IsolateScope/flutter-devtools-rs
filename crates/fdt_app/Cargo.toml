@@ -30,6 +30,10 @@ gpui_kit = { workspace = true, features = ["test-support"] }
 tempfile.workspace = true
 criterion.workspace = true
 
+# Embeds the icon and version info in fdt.exe; only exists on Windows hosts.
+[target.'cfg(windows)'.build-dependencies]
+winresource.workspace = true
+
 [[bench]]
 name = "palette_rank"
 harness = false

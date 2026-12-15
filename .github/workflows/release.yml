@@ -1,0 +1,283 @@
+name: Release
+
+# A pushed v* tag builds all platforms and creates a draft pre-release. A manual run (workflow_dispatch)
+# does the same builds, signing and notarization and uploads workflow artifacts, but never releases.
+# No pull_request trigger: this workflow handles signing secrets.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+# Several runs for one ref queue instead of cancelling, so a tag build is never cancelled.
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  version:
+    name: Version
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Read the Cargo version (and check the tag on tag pushes)
+        id: version
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          TAG_NAME: ${{ github.ref_name }}
+        run: |
+          if [ "$EVENT_NAME" = push ]; then
+            version=$(scripts/release-version.sh "$TAG_NAME")
+          else
+            version=$(scripts/release-version.sh)
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "fdt version: $version"
+
+  macos:
+    name: macOS (universal DMG)
+    needs: version
+    runs-on: macos-latest
+    timeout-minutes: 60
+    # The signing secrets live in this environment, which only master and v* tags may deploy to.
+    environment: release
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup show
+      # Reads rust-toolchain.toml; makes sure the pinned toolchain is installed even if `rustup show` does not.
+      - run: rustup toolchain install
+      - run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+
+      - name: Import the signing certificate
+        id: keychain
+        env:
+          MACOS_CERT_P12: ${{ secrets.MACOS_CERT_P12 }}
+          MACOS_CERT_PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD }}
+        run: scripts/ci-macos-keychain.sh setup
+
+      - name: Require a signing identity
+        env:
+          IDENTITY: ${{ steps.keychain.outputs.identity }}
+        run: |
+          # bundle-macos.sh --sign "" would silently fall back to ad hoc signing.
+          if [ -z "$IDENTITY" ]; then
+            echo "::error::no Developer ID signing identity was produced by the keychain step; refusing to build an ad hoc signed release"
+            exit 1
+          fi
+
+      - name: Write the notarization API key
+        env:
+          APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER_ID: ${{ secrets.APPLE_API_ISSUER_ID }}
+        run: |
+          # Fail before the build, not at notarization, when a notarization secret is missing.
+          for name in APPLE_API_KEY_P8 APPLE_API_KEY_ID APPLE_API_ISSUER_ID; do
+            if [ -z "${!name}" ]; then
+              echo "::error::the $name secret is empty or not available to this job (check the release environment secrets)"
+              exit 1
+            fi
+          done
+          umask 077
+          # Accept the raw PEM text or a base64 encoding of it.
+          case "$APPLE_API_KEY_P8" in
+            -----BEGIN*) printf '%s\n' "$APPLE_API_KEY_P8" > "$RUNNER_TEMP/AuthKey.p8" ;;
+            *) printf '%s' "$APPLE_API_KEY_P8" | base64 --decode > "$RUNNER_TEMP/AuthKey.p8" ;;
+          esac
+
+      - name: Build and sign the universal app bundle
+        env:
+          IDENTITY: ${{ steps.keychain.outputs.identity }}
+        run: scripts/bundle-macos.sh --universal --sign "$IDENTITY"
+
+      - name: Gate - the app is Developer ID signed with the hardened runtime
+        run: |
+          details=$(codesign -dvv target/release/bundle/fdt.app 2>&1)
+          echo "$details"
+          if ! printf '%s\n' "$details" | grep -q 'Authority=Developer ID Application'; then
+            echo "::error::the app is not signed by a Developer ID Application authority"
+            exit 1
+          fi
+          if ! printf '%s\n' "$details" | grep -Eq 'flags=[^ ]*runtime'; then
+            echo "::error::the app is not signed with the hardened runtime"
+            exit 1
+          fi
+
+      - name: Smoke test the bundled binary (arm64 and x86_64 slices)
+        run: |
+          bin=target/release/bundle/fdt.app/Contents/MacOS/fdt
+          out=$("$bin" --version)
+          echo "arm64: $out"
+          [ "$out" = "fdt $VERSION" ] || { echo "::error::arm64 slice: expected 'fdt $VERSION', got '$out'"; exit 1; }
+          out=$(arch -x86_64 "$bin" --version)
+          echo "x86_64: $out"
+          [ "$out" = "fdt $VERSION" ] || { echo "::error::x86_64 slice: expected 'fdt $VERSION', got '$out'"; exit 1; }
+
+      - name: Build and sign the DMG
+        env:
+          IDENTITY: ${{ steps.keychain.outputs.identity }}
+        run: |
+          mkdir -p dist
+          scripts/dmg-macos.sh target/release/bundle/fdt.app "dist/fdt-$VERSION-macos-universal.dmg" --sign "$IDENTITY"
+
+      - name: Notarize and staple the DMG
+        env:
+          APPLE_API_KEY_PATH: ${{ runner.temp }}/AuthKey.p8
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER_ID: ${{ secrets.APPLE_API_ISSUER_ID }}
+        run: scripts/notarize-macos.sh "dist/fdt-$VERSION-macos-universal.dmg"
+
+      - name: Gate - the DMG is notarized and the app inside is intact and universal
+        run: |
+          dmg="dist/fdt-$VERSION-macos-universal.dmg"
+          spctl --assess --type open --context context:primary-signature -v "$dmg"
+          xcrun stapler validate "$dmg"
+
+          mnt=$(mktemp -d)
+          cleanup() {
+            hdiutil detach "$mnt" >/dev/null 2>&1 || hdiutil detach -force "$mnt" >/dev/null 2>&1 || true
+          }
+          trap cleanup EXIT
+          hdiutil attach -readonly -nobrowse -mountpoint "$mnt" "$dmg"
+
+          codesign --verify --strict --deep "$mnt/fdt.app"
+          archs=$(lipo -archs "$mnt/fdt.app/Contents/MacOS/fdt")
+          echo "architectures: $archs"
+          for arch in arm64 x86_64; do
+            case " $archs " in
+              *" $arch "*) ;;
+              *) echo "::error::the bundled binary lacks $arch (found: $archs)"; exit 1 ;;
+            esac
+          done
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos
+          path: dist/
+          if-no-files-found: error
+
+      - name: Remove the signing keychain and the API key
+        if: always()
+        run: |
+          rm -f "$RUNNER_TEMP/AuthKey.p8"
+          scripts/ci-macos-keychain.sh teardown
+
+  windows:
+    name: Windows (zip)
+    needs: version
+    runs-on: windows-latest
+    timeout-minutes: 45
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      RUSTFLAGS: -C target-feature=+crt-static
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup show
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo build --release --locked -p fdt_app
+      - name: Package
+        shell: pwsh
+        run: ./scripts/package-windows.ps1 -Binary target/release/fdt.exe -Version $env:VERSION -OutDir dist
+      - name: Smoke test
+        shell: pwsh
+        run: |
+          if (Select-String -Path target/release/fdt.exe -Pattern 'VCRUNTIME140' -SimpleMatch -Quiet) {
+              throw 'fdt.exe imports VCRUNTIME140.dll; the static CRT is not in effect'
+          }
+          $out = (& target/release/fdt.exe --version | Out-String).Trim()
+          Write-Output $out
+          if ($out -ne "fdt $env:VERSION") {
+              Write-Error "expected 'fdt $env:VERSION', got '$out'"
+              exit 1
+          }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: dist/
+          if-no-files-found: error
+
+  linux:
+    name: Linux (tar.gz)
+    needs: version
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Linux build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y pkg-config libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev \
+            libvulkan-dev libx11-xcb-dev libxcb1-dev libfontconfig1-dev libfreetype-dev
+      - run: rustup show
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo build --release --locked -p fdt_app
+      - name: Package
+        run: scripts/package-linux.sh target/release/fdt "$VERSION" dist
+      - name: Smoke test
+        run: |
+          out=$(target/release/fdt --version)
+          echo "$out"
+          [ "$out" = "fdt $VERSION" ] || { echo "::error::expected 'fdt $VERSION', got '$out'"; exit 1; }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux
+          path: dist/
+          if-no-files-found: error
+
+  release:
+    name: Draft GitHub release
+    needs: [version, macos, windows, linux]
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: release
+          merge-multiple: true
+      - name: Check the files and write SHA256SUMS
+        working-directory: release
+        run: |
+          files=(
+            "fdt-$VERSION-macos-universal.dmg"
+            "fdt-$VERSION-windows-x86_64.zip"
+            "fdt-$VERSION-linux-x86_64.tar.gz"
+          )
+          ls -l
+          for f in "${files[@]}"; do
+            [ -f "$f" ] || { echo "::error::missing expected file $f"; exit 1; }
+          done
+          count=$(find . -mindepth 1 | wc -l | tr -d ' ')
+          [ "$count" -eq 3 ] || { echo "::error::expected exactly 3 files, found $count"; exit 1; }
+          sha256sum "${files[@]}" > SHA256SUMS
+          cat SHA256SUMS
+      - name: Create the draft pre-release
+        working-directory: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG_NAME: ${{ github.ref_name }}
+        run: |
+          # No --clobber: this fails if a release for the tag already exists.
+          gh release create "$TAG_NAME" --draft --prerelease --verify-tag --generate-notes \
+            "fdt-$VERSION-macos-universal.dmg" \
+            "fdt-$VERSION-windows-x86_64.zip" \
+            "fdt-$VERSION-linux-x86_64.tar.gz" \
+            SHA256SUMS

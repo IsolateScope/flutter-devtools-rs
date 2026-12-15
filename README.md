@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/nikakirkitadze/flutter-devtools-rs/actions/workflows/ci.yml"><img src="https://github.com/nikakirkitadze/flutter-devtools-rs/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://github.com/IsolateScope/flutter-devtools-rs/actions/workflows/ci.yml"><img src="https://github.com/IsolateScope/flutter-devtools-rs/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue.svg" alt="License: Apache-2.0"></a>
 </p>
 
@@ -23,7 +23,7 @@ smooth with a million log lines.
 
 **Status: early development.** The Connect page, Logs, Network, Performance, Memory and
 Timeline tools work today. Still to come: the widget inspector, an optional in-app probe package,
-saved sessions, and signed installers. Daily use happens on macOS; Windows and Linux are built
+saved sessions, and, on Windows, signing and installers. Daily use happens on macOS; Windows and Linux are built
 and tested in CI.
 
 ## What it does
@@ -50,7 +50,28 @@ and tested in CI.
 
 ## Install
 
-There are no prebuilt downloads yet; build it from source.
+Download fdt from the [Releases page](https://github.com/IsolateScope/flutter-devtools-rs/releases).
+Each release lists these files, plus `SHA256SUMS` to check them:
+
+| Platform | File | Notes |
+| --- | --- | --- |
+| macOS (Apple silicon and Intel) | `fdt-<version>-macos-universal.dmg` | Signed and notarized. |
+| Windows (x86_64) | `fdt-<version>-windows-x86_64.zip` | Not signed yet. |
+| Linux (x86_64) | `fdt-<version>-linux-x86_64.tar.gz` | Needs glibc 2.39 or newer. |
+
+Every release is marked as a pre-release.
+
+- **macOS:** open the DMG with a double-click and drag fdt to Applications. The app is signed with a
+  Developer ID and notarized by Apple, so it opens without the unidentified-developer warning (macOS
+  may still show its one-time "downloaded from the Internet" prompt).
+- **Windows:** unzip it and run `fdt.exe`. The build is not signed yet, so SmartScreen may show
+  "Windows protected your PC". Click "More info", then "Run anyway".
+- **Linux:** unpack the archive and run `bin/fdt`. It needs glibc 2.39 or newer (Ubuntu 24.04 or
+  Fedora 40 and later) and a few system libraries, including the Vulkan loader and a Vulkan driver
+  for your GPU (on Ubuntu or Debian, `mesa-vulkan-drivers` for most GPUs). The `README.txt` in the
+  archive lists them.
+
+### Build from source
 
 You need the Rust toolchain from [rustup](https://rustup.rs). The exact Rust version is pinned in
 `rust-toolchain.toml` and installs itself on the first build. On Linux, install the build
@@ -68,8 +89,9 @@ cargo run --release -p fdt_app
 ```
 
 On a Mac, `scripts/bundle-macos.sh --install` builds `fdt.app` with its icon and puts it in
-`/Applications`. Quit fdt before re-running it. The app is signed ad hoc, so it runs on the machine
-that built it.
+`/Applications`. Quit fdt before re-running it. Without options the script signs ad hoc, so that app runs on the
+machine that built it; the release builds use `--universal` and `--sign` (see
+[`docs/releasing.md`](docs/releasing.md)).
 
 ## Command line
 
