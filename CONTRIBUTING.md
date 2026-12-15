@@ -1,10 +1,10 @@
-# Contributing to fdt
+# Contributing to IsolateScope
 
-Thanks for your interest. fdt is in early development, so the most useful help right now is:
+Thanks for your interest. IsolateScope is in early development, so the most useful help right now is:
 
 - **Bug reports** with steps to reproduce, especially from Windows and Linux, which get less daily
   use than macOS.
-- **Measurements** on big apps: where fdt feels slow, with the size of the session (log lines,
+- **Measurements** on big apps: where IsolateScope feels slow, with the size of the session (log lines,
   requests, frames).
 - **Pull requests** for open issues.
 
@@ -21,7 +21,7 @@ you from rewriting a finished pull request.
 1. Install Rust with [rustup](https://rustup.rs). The pinned version in `rust-toolchain.toml`
    installs itself on the first build.
 2. On Linux, install the build dependencies listed in the [README](README.md#install).
-3. Build and run: `cargo run -p fdt_app`.
+3. Build and run: `cargo run -p isolatescope_app`.
 4. For something to connect to, run the test app in `fixtures/jank_lab` with `flutter run`. It has
    deliberate jank, leaks, failing requests and log bursts.
 
@@ -40,7 +40,7 @@ it doesn't leave unused-code warnings on the others; CI catches this, but only a
 
 ## Writing code
 
-- Add tests with every change. Most crates test their logic without a window; `fdt_app` has
+- Add tests with every change. Most crates test their logic without a window; `isolatescope_app` has
   test helpers for the UI.
 - Keep the UI fast. The performance budgets are in section 10 of the design doc, and the release
   budget tests (`cargo test --workspace --release -- budget`) print what they measure.

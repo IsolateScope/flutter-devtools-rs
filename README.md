@@ -1,22 +1,22 @@
 <p align="center">
-  <img src="assets/icon/linux/fdt-128.png" width="128" height="128" alt="fdt icon">
+  <img src="assets/icon/linux/isolatescope-128.png" width="128" height="128" alt="IsolateScope icon">
 </p>
 
-<h1 align="center">fdt</h1>
+<h1 align="center">IsolateScope</h1>
 
 <p align="center">
   A fast, native Flutter DevTools for macOS, Windows and Linux, written in Rust.
 </p>
 
 <p align="center">
-  <a href="https://github.com/IsolateScope/flutter-devtools-rs/actions/workflows/ci.yml"><img src="https://github.com/IsolateScope/flutter-devtools-rs/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://github.com/IsolateScope/isolatescope/actions/workflows/ci.yml"><img src="https://github.com/IsolateScope/isolatescope/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue.svg" alt="License: Apache-2.0"></a>
 </p>
 
 ---
 
 Flutter DevTools lags on big timelines, loses network logs, and leaves you to work out why a
-frame janked. fdt is a native desktop app that connects to your running Flutter app and tries to
+frame janked. IsolateScope is a native desktop app that connects to your running Flutter app and tries to
 answer the questions directly: why did this frame jank, what is rebuilding too much, and what
 happened around this failed request. Everything is tied together on one time axis, and it stays
 smooth with a million log lines.
@@ -41,7 +41,7 @@ and tested in CI.
   retry automatically; warnings about known data loss stay with the recorded run.
 - **Memory**: a live chart of the app's heap, capacity, external memory and RSS with its garbage
   collections; class counts on demand; and heap snapshots you take yourself (the app pauses while
-  one is written) that fdt analyses for leaked objects with the path that keeps each one alive,
+  one is written) that IsolateScope analyses for leaked objects with the path that keeps each one alive,
   and compares with an earlier snapshot to show what grew.
 - **Finds your apps**: apps started with `flutter run` or `flutter attach` show up on the Connect
   page by themselves. So do apps you open on a booted iOS simulator or an Android device, without
@@ -50,23 +50,23 @@ and tested in CI.
 
 ## Install
 
-Download fdt from the [Releases page](https://github.com/IsolateScope/flutter-devtools-rs/releases).
+Download IsolateScope from the [Releases page](https://github.com/IsolateScope/isolatescope/releases).
 Each release lists these files, plus `SHA256SUMS` to check them:
 
 | Platform | File | Notes |
 | --- | --- | --- |
-| macOS (Apple silicon and Intel) | `fdt-<version>-macos-universal.dmg` | Signed and notarized. |
-| Windows (x86_64) | `fdt-<version>-windows-x86_64.zip` | Not signed yet. |
-| Linux (x86_64) | `fdt-<version>-linux-x86_64.tar.gz` | Needs glibc 2.39 or newer. |
+| macOS (Apple silicon and Intel) | `isolatescope-<version>-macos-universal.dmg` | Signed and notarized. |
+| Windows (x86_64) | `isolatescope-<version>-windows-x86_64.zip` | Not signed yet. |
+| Linux (x86_64) | `isolatescope-<version>-linux-x86_64.tar.gz` | Needs glibc 2.39 or newer. |
 
 Every release is marked as a pre-release.
 
-- **macOS:** open the DMG with a double-click and drag fdt to Applications. The app is signed with a
+- **macOS:** open the DMG with a double-click and drag IsolateScope to Applications. The app is signed with a
   Developer ID and notarized by Apple, so it opens without the unidentified-developer warning (macOS
   may still show its one-time "downloaded from the Internet" prompt).
-- **Windows:** unzip it and run `fdt.exe`. The build is not signed yet, so SmartScreen may show
+- **Windows:** unzip it and run `isolatescope.exe`. The build is not signed yet, so SmartScreen may show
   "Windows protected your PC". Click "More info", then "Run anyway".
-- **Linux:** unpack the archive and run `bin/fdt`. It needs glibc 2.39 or newer (Ubuntu 24.04 or
+- **Linux:** unpack the archive and run `bin/isolatescope`. It needs glibc 2.39 or newer (Ubuntu 24.04 or
   Fedora 40 and later) and a few system libraries, including the Vulkan loader and a Vulkan driver
   for your GPU (on Ubuntu or Debian, `mesa-vulkan-drivers` for most GPUs). The `README.txt` in the
   archive lists them.
@@ -85,26 +85,26 @@ sudo apt-get install -y pkg-config libxkbcommon-dev libxkbcommon-x11-dev libwayl
 Then:
 
 ```
-cargo run --release -p fdt_app
+cargo run --release -p isolatescope_app
 ```
 
-On a Mac, `scripts/bundle-macos.sh --install` builds `fdt.app` with its icon and puts it in
-`/Applications`. Quit fdt before re-running it. Without options the script signs ad hoc, so that app runs on the
+On a Mac, `scripts/bundle-macos.sh --install` builds `IsolateScope.app` with its icon and puts it in
+`/Applications`. Quit IsolateScope before re-running it. Without options the script signs ad hoc, so that app runs on the
 machine that built it; the release builds use `--universal` and `--sign` (see
 [`docs/releasing.md`](docs/releasing.md)).
 
 ## Command line
 
-- `fdt --version` prints the version.
-- `fdt --connect <vm-service-url>` opens a window and connects it.
-- `fdt --startup-trace` opens the window, opens the command palette, prints one JSON line and
+- `isolatescope --version` prints the version.
+- `isolatescope --connect <vm-service-url>` opens a window and connects it.
+- `isolatescope --startup-trace` opens the window, opens the command palette, prints one JSON line and
   quits. Times are milliseconds measured from the start of `main()`:
   `{"main_entry_unix_ms":…,"first_paint_ms":…,"interactive_ms":…,"phases":{…}}`.
   `main_entry_unix_ms` is the wall-clock time at `main()` entry, so a script can add the time
   between spawning the process and `main()`. It exits 1 if the palette did not open.
-- `fdt bench-ui <scenario>` replays a scripted interaction over a stress session and prints draw
+- `isolatescope bench-ui <scenario>` replays a scripted interaction over a stress session and prints draw
   time, frame interval and latency as JSON (see `docs/milestones/m3-review.md`).
-- `FDT_LOG=info|debug|trace` raises the log level (the default shows warnings and errors on stderr).
+- `ISOLATESCOPE_LOG=info|debug|trace` raises the log level (the default shows warnings and errors on stderr).
 
 Settings has a switch for finding apps opened on simulators and Android devices.
 
@@ -122,19 +122,19 @@ cargo test --workspace
 ### Release budgets
 
 The performance budget tests (`-- budget`, release mode only) always run and print what they
-measured. They fail the build only when `FDT_BUDGETS=strict` is set, which is how to run them on
+measured. They fail the build only when `ISOLATESCOPE_BUDGETS=strict` is set, which is how to run them on
 the reference machine:
 
 ```
-FDT_BUDGETS=strict cargo test --workspace --release -- budget
+ISOLATESCOPE_BUDGETS=strict cargo test --workspace --release -- budget
 ```
 
 Hosted CI runners are slower and noisier than that machine, so CI runs them report-only.
 
 ### Live integration test
 
-`crates/fdt_capture/tests/jank_lab_live.rs` runs the real capture against a running `jank_lab`
-(discovery, logs, network, hot restart). It is ignored unless `FDT_JANK_LAB=1`. With Flutter
+`crates/isolatescope_capture/tests/jank_lab_live.rs` runs the real capture against a running `jank_lab`
+(discovery, logs, network, hot restart). It is ignored unless `ISOLATESCOPE_JANK_LAB=1`. With Flutter
 installed and a desktop device available:
 
 ```
@@ -142,12 +142,12 @@ scripts/jank-lab-it.sh debug     # or: profile
 ```
 
 The script starts `flutter run --machine` for the fixture, waits for the VM service, runs the
-test with `FDT_JANK_LAB_VM_URI` set, and stops only the app it started. It prints three
+test with `ISOLATESCOPE_JANK_LAB_VM_URI` set, and stops only the app it started. It prints three
 timings: `attach_ms` (`connect()` to the first `Connected` status), `attach_to_data_ms`
 (`connect()` to the first live log record in a snapshot) and `first_log_ms` (the `emit_levels`
 call to its record in a snapshot). Hot restart is required in debug and skipped in profile.
 In profile mode it also checks that slow frames are blamed on the right code. Those checks depend
-on the machine, so they fail the run locally but only report on CI (`FDT_BUDGETS` overrides this).
+on the machine, so they fail the run locally but only report on CI (`ISOLATESCOPE_BUDGETS` overrides this).
 Discovery uses your real registry directory and picks the app named `jank_lab`; other Dart
 tooling on the machine is ignored. In CI this is the `jank_lab_live` job (Linux, under
 `xvfb-run`).
@@ -157,7 +157,7 @@ tooling on the machine is ignored. In CI this is the `jank_lab_live` job (Linux,
 The design, the reasons behind it and the milestone plan are in
 [`docs/design/2026-11-18-flutter-devtools-rs-design.md`](docs/design/2026-11-18-flutter-devtools-rs-design.md).
 Each milestone has a review record in `docs/milestones/`. The UI uses GPUI, the UI framework of the [Zed](https://github.com/zed-industries/zed)
-editor, through `gpui-kit`.
+editor, through `gpui-kit`. Older documents under `docs/` call the tool `fdt`, its former name.
 
 ## Contributing
 
@@ -165,10 +165,16 @@ Bug reports, ideas and pull requests are welcome. Read [CONTRIBUTING.md](CONTRIB
 and report security problems as described in [SECURITY.md](SECURITY.md). Everyone taking part
 follows the [Code of Conduct](CODE_OF_CONDUCT.md).
 
+## Support the project
+
+IsolateScope is free and open source. If it saves you time, you can support its development on
+[Ko-fi](https://ko-fi.com/nikakirkitadze). Sponsorship pays for a Windows code-signing certificate,
+test devices and CI time, and for maintenance.
+
 ## Licence
 
 Apache-2.0, see [LICENSE](LICENSE). Bundled fonts (Inter, JetBrains Mono) are under the SIL Open
 Font License. The icons come from Lucide, under the ISC licence.
 
-fdt is an independent project. It is not affiliated with or endorsed by Google or the Flutter
+IsolateScope is an independent project. It is not affiliated with or endorsed by Google or the Flutter
 team. Flutter and the related logo are trademarks of Google LLC.

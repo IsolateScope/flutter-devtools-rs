@@ -1,13 +1,13 @@
-# Releasing fdt
+# Releasing IsolateScope
 
 A release is made by the Release workflow, [`.github/workflows/release.yml`](../.github/workflows/release.yml).
 It builds the app for macOS, Windows and Linux and attaches the files to a GitHub release.
 
 | File | What it is |
 | --- | --- |
-| `fdt-<version>-macos-universal.dmg` | Universal (arm64 and x86_64) app, signed with a Developer ID, notarized and stapled |
-| `fdt-<version>-windows-x86_64.zip` | `fdt.exe`, `LICENSE` and a README. Not signed |
-| `fdt-<version>-linux-x86_64.tar.gz` | Binary, desktop entry, icons and a README. Needs glibc 2.39 or newer |
+| `isolatescope-<version>-macos-universal.dmg` | Universal (arm64 and x86_64) app, signed with a Developer ID, notarized and stapled |
+| `isolatescope-<version>-windows-x86_64.zip` | `isolatescope.exe`, `LICENSE` and a README. Not signed |
+| `isolatescope-<version>-linux-x86_64.tar.gz` | Binary, desktop entry, icons and a README. Needs glibc 2.39 or newer |
 | `SHA256SUMS` | SHA-256 of the three files above |
 
 The workflow has two ways to start:
@@ -31,15 +31,15 @@ Every release the workflow creates is marked as a pre-release.
 3. Download the `macos`, `windows` and `linux` artifacts from the run and check them:
 
    ```
-   spctl --assess --type open --context context:primary-signature -v fdt-X.Y.Z-macos-universal.dmg
-   xcrun stapler validate fdt-X.Y.Z-macos-universal.dmg
-   codesign -dvv "/Volumes/fdt X.Y.Z/fdt.app"      # with the DMG mounted
+   spctl --assess --type open --context context:primary-signature -v isolatescope-X.Y.Z-macos-universal.dmg
+   xcrun stapler validate isolatescope-X.Y.Z-macos-universal.dmg
+   codesign -dvv "/Volumes/IsolateScope X.Y.Z/IsolateScope.app"      # with the DMG mounted
    ```
 
    `spctl` should say `accepted` with `source=Notarized Developer ID`, `stapler` should say the
    validate action worked, and `codesign` should show an `Authority=Developer ID Application` line
    and the `runtime` flag. The workflow already checks these, so this is a second look at the
-   files you will publish. Also open the app once, and run `fdt --version` from the Windows and
+   files you will publish. Also open the app once, and run `isolatescope --version` from the Windows and
    Linux files.
 4. Tag and push:
 
