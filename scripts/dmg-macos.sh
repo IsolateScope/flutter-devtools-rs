@@ -38,7 +38,17 @@ ln -s /Applications "$stage/Applications"
 
 mkdir -p "$(dirname "$out")"
 rm -f "$out"
-hdiutil create -quiet -volname "fdt $version" -srcfolder "$stage" -format UDZO -ov "$out"
+# hdiutil create sometimes fails with "Resource busy" on hosted runners, so retry a few times.
+attempt=1
+until hdiutil create -quiet -volname "fdt $version" -srcfolder "$stage" -format UDZO -ov "$out"; do
+  if [ "$attempt" -ge 3 ]; then
+    echo "hdiutil create failed after $attempt attempts" >&2
+    exit 1
+  fi
+  echo "hdiutil create failed (attempt $attempt of 3); retrying in 5 seconds" >&2
+  attempt=$((attempt + 1))
+  sleep 5
+done
 
 if [ -n "$identity" ]; then
   codesign --force --timestamp --sign "$identity" "$out"
