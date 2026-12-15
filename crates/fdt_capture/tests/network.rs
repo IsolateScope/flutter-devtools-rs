@@ -551,6 +551,10 @@ fn failed_full_body_load_keeps_the_truncated_body() {
         .await;
         let id = snap.net.request(0).id;
         fail.store(true, Ordering::SeqCst);
+        // Hold every reply back, so the first reload is still in flight when the second load
+        // arrives. Without this its instant failure can free the slot first, and the second
+        // load then goes out as a third request (seen on a slow Windows runner).
+        server.set_latency(Duration::from_millis(250));
         // Two loads at once: the second is ignored while the first is in flight.
         cap.load_full_body(id, fdt_store::net::BodyKind::Response);
         cap.load_full_body(id, fdt_store::net::BodyKind::Response);
@@ -558,7 +562,8 @@ fn failed_full_body_load_keeps_the_truncated_body() {
             count(&server, "ext.dart.io.getHttpProfileRequest") >= 2
         })
         .await;
-        tokio::time::sleep(Duration::from_millis(150)).await;
+        // Long enough for the held reply, the failure, to arrive and be handled.
+        tokio::time::sleep(Duration::from_millis(500)).await;
         assert_eq!(count(&server, "ext.dart.io.getHttpProfileRequest"), 2);
         let snap = cap.snapshots().borrow().clone();
         match &snap.net.request(0).response_body {
