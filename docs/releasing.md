@@ -20,7 +20,7 @@ The workflow has two ways to start:
   artifacts, but it never creates a release. A manual run works only once the workflow file is on
   the default branch.
 
-Every release is marked as a pre-release while the version is 0.x.
+Every release the workflow creates is marked as a pre-release.
 
 ## Cut a release
 

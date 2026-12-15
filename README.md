@@ -50,7 +50,7 @@ and tested in CI.
 
 ## Install
 
-Download fdt from the [latest release](https://github.com/IsolateScope/flutter-devtools-rs/releases/latest).
+Download fdt from the [Releases page](https://github.com/IsolateScope/flutter-devtools-rs/releases).
 Each release lists these files, plus `SHA256SUMS` to check them:
 
 | Platform | File | Notes |
@@ -59,7 +59,7 @@ Each release lists these files, plus `SHA256SUMS` to check them:
 | Windows (x86_64) | `fdt-<version>-windows-x86_64.zip` | Not signed yet. |
 | Linux (x86_64) | `fdt-<version>-linux-x86_64.tar.gz` | Needs glibc 2.39 or newer. |
 
-Releases are marked as pre-releases while the version is 0.x.
+Every release is marked as a pre-release.
 
 - **macOS:** open the DMG with a double-click and drag fdt to Applications. The app is signed with a
   Developer ID and notarized by Apple, so it opens without a Gatekeeper warning.
