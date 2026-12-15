@@ -110,8 +110,10 @@ pub struct DeviceWatchConfig {
     pub simulator_dir: Option<PathBuf>,
     /// The host's processes, where simulator apps run and orphaned watchers are looked for.
     pub processes: Arc<dyn Processes>,
-    /// Where the adb forwards IsolateScope holds are recorded (`<config dir>/fdt`), so a later run can
-    /// remove them if this one dies without doing so. `None` records nothing.
+    /// Where the adb forwards IsolateScope holds are recorded (`<config dir>/isolatescope`), so a
+    /// later run can remove them if this one dies without doing so. `None` records nothing. The
+    /// record only lasts as long as the forwards it lists, so nothing is carried over from the
+    /// old `fdt` folder.
     pub state_dir: Option<PathBuf>,
     pub timing: WatchTiming,
 }
@@ -131,7 +133,7 @@ impl DeviceWatchConfig {
             xcrun: tools::find_xcrun(&exists),
             simulator_dir: simulators::simulator_devices_dir(home, &exists),
             processes: Arc::new(HostProcesses),
-            state_dir: dirs::config_dir().map(|d| d.join("fdt")),
+            state_dir: dirs::config_dir().map(|d| d.join("isolatescope")),
             timing: WatchTiming::default(),
         }
     }

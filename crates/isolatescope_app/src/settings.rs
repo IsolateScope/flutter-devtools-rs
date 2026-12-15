@@ -68,6 +68,36 @@ fn write_private(path: &Path, bytes: &[u8]) -> io::Result<()> {
     file.write_all(bytes)
 }
 
+/// Carries settings written under the old name over to the new location, once.
+///
+/// When `new` is missing and `old` exists, `old` is copied byte for byte to `new` (creating its
+/// folders) and `Ok(true)` is returned. `old` is left in place. Otherwise nothing is touched and
+/// `Ok(false)` is returned, so a newer file at `new` is never overwritten.
+fn migrate_legacy_settings(old: &Path, new: &Path) -> io::Result<bool> {
+    use std::io::Write as _;
+    if new.exists() || !old.exists() {
+        return Ok(false);
+    }
+    let bytes = std::fs::read(old)?;
+    if let Some(parent) = new.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    // `create_new` fails instead of replacing a file that appeared since the check above.
+    let mut options = std::fs::OpenOptions::new();
+    options.write(true).create_new(true);
+    #[cfg(unix)]
+    {
+        // The file holds recent VM service URLs, which carry auth tokens.
+        use std::os::unix::fs::OpenOptionsExt as _;
+        options.mode(0o600);
+    }
+    match options.open(new) {
+        Ok(mut file) => file.write_all(&bytes).map(|()| true),
+        Err(err) if err.kind() == io::ErrorKind::AlreadyExists => Ok(false),
+        Err(err) => Err(err),
+    }
+}
+
 impl Settings {
     /// Reads every known field on its own: a field of the wrong type keeps its default and logs
     /// one warning. Unknown fields are ignored.
@@ -111,9 +141,32 @@ pub struct SettingsStore {
 }
 
 impl SettingsStore {
-    /// `<config dir>/fdt/settings.json`, when the platform has a config directory.
+    /// `<config dir>/isolatescope/settings.json`, when the platform has a config directory.
     pub fn default_path() -> Option<PathBuf> {
-        dirs::config_dir().map(|dir| dir.join("fdt").join("settings.json"))
+        dirs::config_dir().map(|dir| dir.join("isolatescope").join("settings.json"))
+    }
+
+    /// Loads the settings from `default_path()`, first carrying over a file left by the old
+    /// name (`<config dir>/fdt/settings.json`) when there is no new one yet. A failed carry-over
+    /// is logged and the defaults are used. Without a config directory the store is in memory.
+    pub fn load_default() -> Self {
+        let (Some(config), Some(path)) = (dirs::config_dir(), Self::default_path()) else {
+            return Self::in_memory();
+        };
+        let legacy = config.join("fdt").join("settings.json");
+        match migrate_legacy_settings(&legacy, &path) {
+            Ok(true) => log::info!(
+                "moved settings from {} to {}",
+                legacy.display(),
+                path.display()
+            ),
+            Ok(false) => {}
+            Err(err) => log::warn!(
+                "could not carry settings over from {}: {err}",
+                legacy.display()
+            ),
+        }
+        Self::load(path)
     }
 
     /// Reads `path`. A missing, unreadable or invalid file gives the defaults.
@@ -391,6 +444,52 @@ mod tests {
         std::fs::write(&file, "x").unwrap();
         let path = file.join("settings.json");
         assert!(SettingsStore::write(&path, &Settings::default()).is_err());
+    }
+
+    #[test]
+    fn copies_old_settings_when_new_is_missing() {
+        let dir = tempfile::tempdir().unwrap();
+        let old = dir.path().join("fdt").join("settings.json");
+        let new = dir.path().join("isolatescope").join("settings.json");
+        std::fs::create_dir_all(old.parent().unwrap()).unwrap();
+        let bytes = b"{\"theme\": \"dark\",\n  \"body_cap_kib\": 64}";
+        std::fs::write(&old, bytes).unwrap();
+        assert!(migrate_legacy_settings(&old, &new).unwrap());
+        assert_eq!(std::fs::read(&new).unwrap(), bytes);
+        assert_eq!(std::fs::read(&old).unwrap(), bytes);
+    }
+
+    #[test]
+    fn keeps_new_settings_when_both_exist() {
+        let dir = tempfile::tempdir().unwrap();
+        let old = file_in(&dir.path().join("fdt"));
+        let new = file_in(&dir.path().join("isolatescope"));
+        std::fs::create_dir_all(old.parent().unwrap()).unwrap();
+        std::fs::create_dir_all(new.parent().unwrap()).unwrap();
+        std::fs::write(&old, "old").unwrap();
+        std::fs::write(&new, "new").unwrap();
+        assert!(!migrate_legacy_settings(&old, &new).unwrap());
+        assert_eq!(std::fs::read_to_string(&new).unwrap(), "new");
+        assert_eq!(std::fs::read_to_string(&old).unwrap(), "old");
+    }
+
+    #[test]
+    fn does_nothing_when_neither_exists() {
+        let dir = tempfile::tempdir().unwrap();
+        let old = file_in(&dir.path().join("fdt"));
+        let new = file_in(&dir.path().join("isolatescope"));
+        assert!(!migrate_legacy_settings(&old, &new).unwrap());
+        assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 0);
+    }
+
+    #[test]
+    fn unreadable_old_path_is_an_error_not_a_panic() {
+        let dir = tempfile::tempdir().unwrap();
+        let old = dir.path().join("settings.json");
+        std::fs::create_dir(&old).unwrap();
+        let new = file_in(&dir.path().join("isolatescope"));
+        assert!(migrate_legacy_settings(&old, &new).is_err());
+        assert!(!new.exists());
     }
 
     #[gpui_kit::test]

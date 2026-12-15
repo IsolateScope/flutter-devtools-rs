@@ -236,10 +236,7 @@ fn defer_menus_and_host(cx: &mut App, discovery: DiscoveryChoice) {
 
 fn load_store() -> SettingsStore {
     // The one main-thread file read: settings, before the event loop starts.
-    match SettingsStore::default_path() {
-        Some(path) => SettingsStore::load(path),
-        None => SettingsStore::in_memory(),
-    }
+    SettingsStore::load_default()
 }
 
 /// Reports a startup failure that leaves the user without a window, then exits non-zero.
