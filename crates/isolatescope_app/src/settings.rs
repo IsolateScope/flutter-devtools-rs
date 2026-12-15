@@ -92,7 +92,16 @@ fn migrate_legacy_settings(old: &Path, new: &Path) -> io::Result<bool> {
         options.mode(0o600);
     }
     match options.open(new) {
-        Ok(mut file) => file.write_all(&bytes).map(|()| true),
+        Ok(mut file) => match file.write_all(&bytes) {
+            Ok(()) => Ok(true),
+            Err(err) => {
+                // This call created `new`, so removing it is safe. A half-written file would
+                // otherwise count as the new settings and stop the next start from retrying.
+                drop(file);
+                let _ = std::fs::remove_file(new);
+                Err(err)
+            }
+        },
         Err(err) if err.kind() == io::ErrorKind::AlreadyExists => Ok(false),
         Err(err) => Err(err),
     }
