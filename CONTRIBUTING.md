@@ -12,8 +12,8 @@ Thanks for your interest. fdt is in early development, so the most useful help r
 
 For anything bigger than a small fix, open an issue first and describe what you want to change.
 The design and the milestone plan are in
-[`docs/superpowers/specs/2026-11-18-flutter-devtools-rs-design.md`](docs/superpowers/specs/2026-11-18-flutter-devtools-rs-design.md),
-and some work is already planned in `docs/superpowers/plans/`. Agreeing on the approach first saves
+[`docs/design/2026-11-18-flutter-devtools-rs-design.md`](docs/design/2026-11-18-flutter-devtools-rs-design.md),
+and what has shipped so far is recorded in `docs/milestones/`. Agreeing on the approach first saves
 you from rewriting a finished pull request.
 
 ## Set up

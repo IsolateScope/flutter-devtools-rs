@@ -53,7 +53,7 @@ builds for macOS, Windows and Linux on a GitHub Release.
 3. Per-architecture macOS zips. Simpler, but users must pick an architecture and Gatekeeper
    handles zips less cleanly than a notarized DMG.
 
-## Decisions (builder's calls, open to change)
+## Decisions (open to change)
 
 - Bundle ID changes from the placeholder `dev.fdt.app` to `io.github.isolatescope.fdt`.
 - Releases are tagged `vMAJOR.MINOR.PATCH`; the first is `v0.1.0` and is marked pre-release.
@@ -65,7 +65,7 @@ builds for macOS, Windows and Linux on a GitHub Release.
   active only on Windows.
 - Linux arm64 and Windows arm64 are out of scope for now.
 
-## Left to the builder
+## Left to the implementer
 
 Entitlements for the hardened runtime (start with none, add only what notarization or a launch
 test shows is needed), exact DMG layout, runner image versions, and the wording of the README
