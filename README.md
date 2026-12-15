@@ -157,7 +157,9 @@ tooling on the machine is ignored. In CI this is the `jank_lab_live` job (Linux,
 The design, the reasons behind it and the milestone plan are in
 [`docs/design/2026-11-18-flutter-devtools-rs-design.md`](docs/design/2026-11-18-flutter-devtools-rs-design.md).
 Each milestone has a review record in `docs/milestones/`. The UI uses GPUI, the UI framework of the [Zed](https://github.com/zed-industries/zed)
-editor, through `gpui-kit`. Older documents under `docs/` call the tool `fdt`, its former name.
+editor, through `gpui-kit`. Older documents under `docs/` call the tool `fdt`, its former name. Their commands, crate names and
+environment variables use the old names too (for example `fdt` and `FDT_*`), so use `isolatescope` and
+`ISOLATESCOPE_*` when copying from them.
 
 ## Contributing
 
@@ -168,8 +170,8 @@ follows the [Code of Conduct](CODE_OF_CONDUCT.md).
 ## Support the project
 
 IsolateScope is free and open source. If it saves you time, you can support its development on
-[Ko-fi](https://ko-fi.com/nikakirkitadze). Sponsorship pays for a Windows code-signing certificate,
-test devices and CI time, and for maintenance.
+[Ko-fi](https://ko-fi.com/nikakirkitadze). Sponsorship pays for the Apple Developer membership and a
+Windows code-signing certificate for signed releases, for test devices, and for maintenance.
 
 ## Licence
 

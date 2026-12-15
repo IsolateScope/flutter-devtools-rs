@@ -165,7 +165,7 @@ impl SettingsStore {
         let legacy = config.join("fdt").join("settings.json");
         match migrate_legacy_settings(&legacy, &path) {
             Ok(true) => log::info!(
-                "moved settings from {} to {}",
+                "copied settings from {} to {}",
                 legacy.display(),
                 path.display()
             ),
