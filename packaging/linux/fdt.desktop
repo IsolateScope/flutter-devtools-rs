@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=fdt
+Comment=A fast, native Flutter DevTools
+Exec=fdt
+Icon=fdt
+Terminal=false
+Categories=Development;Debugger;
