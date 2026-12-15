@@ -155,9 +155,8 @@ tooling on the machine is ignored. In CI this is the `jank_lab_live` job (Linux,
 ## How it is built
 
 The design, the reasons behind it and the milestone plan are in
-[`docs/superpowers/specs/2026-11-18-flutter-devtools-rs-design.md`](docs/superpowers/specs/2026-11-18-flutter-devtools-rs-design.md).
-Each milestone has its own plan in `docs/superpowers/plans/` and a review record in
-`docs/milestones/`. The UI uses GPUI, the UI framework of the [Zed](https://github.com/zed-industries/zed)
+[`docs/design/2026-11-18-flutter-devtools-rs-design.md`](docs/design/2026-11-18-flutter-devtools-rs-design.md).
+Each milestone has a review record in `docs/milestones/`. The UI uses GPUI, the UI framework of the [Zed](https://github.com/zed-industries/zed)
 editor, through `gpui-kit`.
 
 ## Contributing

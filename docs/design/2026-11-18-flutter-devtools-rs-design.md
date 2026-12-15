@@ -1,7 +1,7 @@
 # Flutter DevTools replacement in Rust: design
 
 - **Date:** 2026-11-18
-- **Status:** Approved 2026-11-18. Implementation plans live in `docs/superpowers/plans/`.
+- **Status:** Approved 2026-11-18. What has shipped so far is recorded in `docs/milestones/`.
 - **Working name:** `fdt` (a placeholder for crates, the binary and the file extension; the product name is still open)
 
 ---
