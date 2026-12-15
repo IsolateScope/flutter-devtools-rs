@@ -23,6 +23,10 @@ libx11-xcb, libxcb, libfontconfig and libfreetype. Other distributions name
 them differently (Fedora: libxkbcommon, libxkbcommon-x11, libwayland-client,
 vulkan-loader, libX11-xcb, libxcb, fontconfig, freetype).
 
+fdt draws with Vulkan, so you also need a Vulkan driver for your GPU, not only
+the loader. On Ubuntu or Debian, mesa-vulkan-drivers covers most GPUs; use your
+GPU vendor's driver if you have one.
+
 Desktop entry and icons
 -----------------------
 To get fdt in your application menu, copy the share/ folder into your user

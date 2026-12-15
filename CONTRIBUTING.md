@@ -54,6 +54,10 @@ it doesn't leave unused-code warnings on the others; CI catches this, but only a
 - Keep a pull request to one change, and say in its description how you tested it. For UI
   changes, add a screenshot or a short recording.
 
+## Releases
+
+How a release is built, signed and published is in [`docs/releasing.md`](docs/releasing.md).
+
 ## Licence
 
 By contributing, you agree that your contributions are licensed under the
