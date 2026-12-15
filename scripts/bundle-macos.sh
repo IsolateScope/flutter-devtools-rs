@@ -1,27 +1,51 @@
 #!/usr/bin/env bash
-# Build fdt.app for this Mac: a release build wrapped in an app bundle with the icon, signed ad hoc
-# so it runs locally. This is for daily use on the author's machine; signed, notarized universal
-# DMGs come with M8.
+# Build fdt.app: a release build wrapped in an app bundle with the icon. By default it targets this
+# Mac and is signed ad hoc so it runs locally (daily use on the author's machine). The release
+# pipeline (DMG, notarization; see docs/releasing.md) uses the flags below.
 #
-#   scripts/bundle-macos.sh            # builds target/release/bundle/fdt.app
-#   scripts/bundle-macos.sh --install  # ...and copies it to /Applications (replacing an older copy)
+#   scripts/bundle-macos.sh                    # builds target/release/bundle/fdt.app
+#   scripts/bundle-macos.sh --install          # ...and copies it to /Applications (replacing an older copy)
+#   scripts/bundle-macos.sh --universal        # arm64 + x86_64 binary (macOS 11.0 minimum) instead of host-only
+#   scripts/bundle-macos.sh --sign <identity>  # sign with a Developer ID identity (hardened runtime, secure
+#                                              # timestamp) instead of ad hoc; "-" is ad hoc with those options
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-# Placeholder until the product name and publisher are chosen (spec §12.2).
-BUNDLE_ID="dev.fdt.app"
+BUNDLE_ID="io.github.isolatescope.fdt"
 NAME="fdt"
 
+usage="usage: scripts/bundle-macos.sh [--universal] [--sign <identity>] [--install]"
 install=false
-case "${1:-}" in
-  --install) install=true ;;
-  "") ;;
-  *) echo "usage: scripts/bundle-macos.sh [--install]" >&2; exit 2 ;;
-esac
+universal=false
+identity=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --install) install=true ;;
+    --universal) universal=true ;;
+    --sign)
+      [ $# -ge 2 ] || { echo "$usage" >&2; exit 2; }
+      identity=$2
+      shift
+      ;;
+    *) echo "$usage" >&2; exit 2 ;;
+  esac
+  shift
+done
 
 [ "$(uname -s)" = Darwin ] || { echo "bundle-macos.sh only runs on macOS" >&2; exit 1; }
 
-cargo build --release -p fdt_app
+if $universal; then
+  export MACOSX_DEPLOYMENT_TARGET=11.0
+  for triple in aarch64-apple-darwin x86_64-apple-darwin; do
+    cargo build --release --locked --target "$triple" -p fdt_app
+  done
+  binary=target/fdt-universal
+  lipo -create -output "$binary" \
+    target/aarch64-apple-darwin/release/fdt target/x86_64-apple-darwin/release/fdt
+else
+  cargo build --release --locked -p fdt_app
+  binary=target/release/fdt
+fi
 version=$(sed -n '/^\[workspace.package\]/,/^\[/s/^version *= *"\(.*\)"/\1/p' Cargo.toml)
 
 icns=assets/icon/macos/fdt.icns
@@ -30,7 +54,7 @@ icns=assets/icon/macos/fdt.icns
 app=target/release/bundle/$NAME.app
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
-cp target/release/fdt "$app/Contents/MacOS/fdt"
+cp "$binary" "$app/Contents/MacOS/fdt"
 cp "$icns" "$app/Contents/Resources/fdt.icns"
 
 cat > "$app/Contents/Info.plist" <<PLIST
@@ -57,7 +81,12 @@ cat > "$app/Contents/Info.plist" <<PLIST
 PLIST
 plutil -lint "$app/Contents/Info.plist" >/dev/null
 
-codesign --force --sign - --timestamp=none "$app"
+if [ -n "$identity" ]; then
+  sign_args=(--options runtime --timestamp --sign "$identity")
+else
+  sign_args=(--sign - --timestamp=none)
+fi
+codesign --force "${sign_args[@]}" "$app"
 codesign --verify --strict "$app"
 echo "built $app ($version)"
 
