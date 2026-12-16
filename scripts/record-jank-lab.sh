@@ -82,5 +82,5 @@ done
 [ -n "$uri" ] || { echo "timed out waiting for the VM service" >&2; exit 1; }
 sleep 2 # let the first frame and main() settle
 
-cargo run -q --release -p fdt_vm --example record_jank_lab -- --uri "$uri" --out "$out" --mode "$mode"
+cargo run -q --release -p isolatescope_vm --example record_jank_lab -- --uri "$uri" --out "$out" --mode "$mode"
 echo "wrote $out"

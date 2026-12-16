@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Regenerates crates/fdt_analysis/src/framework_widgets.rs from a Flutter SDK checkout.
+# Regenerates crates/isolatescope_analysis/src/framework_widgets.rs from a Flutter SDK checkout.
 #
 #   scripts/gen-framework-widgets.sh [flutter-sdk-dir]   (default: the `flutter` on PATH)
 #
@@ -12,7 +12,7 @@ sdk="${1:-$(cd "$(dirname "$(command -v flutter)")/.." && pwd)}"
 lib="$sdk/packages/flutter/lib/src"
 version="$(sed -n 's/.*"frameworkVersion": *"\([^"]*\)".*/\1/p' "$sdk/bin/cache/flutter.version.json" 2>/dev/null | head -1)"
 version="${version:-unknown}"
-out="$root/crates/fdt_analysis/src/framework_widgets.rs"
+out="$root/crates/isolatescope_analysis/src/framework_widgets.rs"
 
 bases='Widget|StatelessWidget|StatefulWidget|InheritedWidget|ProxyWidget|ParentDataWidget|RenderObjectWidget|SingleChildRenderObjectWidget|MultiChildRenderObjectWidget|LeafRenderObjectWidget|InheritedTheme|InheritedNotifier|InheritedModel'
 # Every `class A extends B` pair, then the closure over classes that reach a Widget base

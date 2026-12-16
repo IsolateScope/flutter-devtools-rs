@@ -14,7 +14,7 @@ fi
 dmg_script=scripts/dmg-macos.sh
 notarize_script=scripts/notarize-macos.sh
 keychain_script=scripts/ci-macos-keychain.sh
-app=target/release/bundle/fdt.app
+app=target/release/bundle/IsolateScope.app
 failures=0
 work=$(mktemp -d)
 mount_point=""
@@ -44,7 +44,7 @@ fi
 # --- dmg-macos.sh -------------------------------------------------------------------------------
 [ -d "$app" ] || scripts/bundle-macos.sh
 version=$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")
-dmg=$work/fdt-test.dmg
+dmg=$work/isolatescope-test.dmg
 
 status=0
 out=$("$dmg_script" "$app" "$dmg" 2>&1) || status=$?
@@ -60,20 +60,20 @@ status=0
 out=$(hdiutil attach -readonly -nobrowse -mountpoint "$mount_point" "$dmg" 2>&1) || status=$?
 if [ "$status" -eq 0 ]; then
   pass "DMG mounts read-only"
-  if [ -d "$mount_point/fdt.app" ]; then
-    pass "DMG contains fdt.app"
+  if [ -d "$mount_point/IsolateScope.app" ]; then
+    pass "DMG contains IsolateScope.app"
   else
-    fail "DMG has no fdt.app (contents: $(ls -A "$mount_point"))"
+    fail "DMG has no IsolateScope.app (contents: $(ls -A "$mount_point"))"
   fi
   if [ -L "$mount_point/Applications" ] && [ "$(readlink "$mount_point/Applications")" = /Applications ]; then
     pass "DMG contains an Applications link to /Applications"
   else
     fail "DMG has no Applications symlink to /Applications"
   fi
-  if diskutil info "$mount_point" 2>/dev/null | grep -q "Volume Name: *fdt $version\$"; then
-    pass "volume name is 'fdt $version'"
+  if diskutil info "$mount_point" 2>/dev/null | grep -q "Volume Name: *IsolateScope $version\$"; then
+    pass "volume name is 'IsolateScope $version'"
   else
-    fail "volume name is not 'fdt $version'"
+    fail "volume name is not 'IsolateScope $version'"
   fi
   hdiutil detach -quiet "$mount_point" || fail "could not detach $mount_point"
   mount_point=""
@@ -167,7 +167,7 @@ if openssl req -x509 -newkey rsa:2048 -nodes -keyout "$work/k.pem" -out "$work/c
   err=$(MACOS_CERT_P12=$(base64 < "$work/t.p12") MACOS_CERT_PASSWORD=pw RUNNER_TEMP="$work" \
     GITHUB_OUTPUT="$work/github-output" "$keychain_script" setup 2>&1 >/dev/null) || status=$?
   if [ "$status" -ne 0 ] && [[ "$err" == *"Developer ID Application"* ]] && [ ! -s "$work/github-output" ] \
-     && [ ! -e "$work/fdt-release.keychain-db" ] && [ "$before" = "$(security list-keychains -d user)" ]; then
+     && [ ! -e "$work/isolatescope-release.keychain-db" ] && [ "$before" = "$(security list-keychains -d user)" ]; then
     pass "setup without a Developer ID identity fails, writes no output and cleans up"
   else
     fail "no-identity setup: status $status, stderr '$err'"

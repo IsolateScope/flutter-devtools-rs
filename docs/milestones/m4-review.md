@@ -30,9 +30,9 @@ What this verification found:
 |---|---|
 | `cargo fmt --all --check` | pass |
 | `cargo clippy --workspace --all-targets -- -D warnings` | pass, no warnings |
-| `cargo clippy --lib --target x86_64-pc-windows-msvc -p fdt_store -p fdt_vm -p fdt_capture -p fdt_analysis -- -D warnings` | pass |
+| `cargo clippy --lib --target x86_64-pc-windows-msvc -p isolatescope_store -p isolatescope_vm -p isolatescope_capture -p isolatescope_analysis -- -D warnings` | pass |
 | `cargo test --workspace` | 1,251 passed, 0 failed, 16 ignored (the ignored ones include the live `jank_lab` test); baseline at the start of M4 was 988 |
-| `FDT_BUDGETS=strict cargo test --workspace --release -- budget --nocapture` | 31 passed (4 `fdt_analysis` lib, 2 `fdt_analysis` `heap_budget`, 14 `fdt_app`, 1 `fdt_capture` lib, 1 `fdt_capture` `perf`, 9 `fdt_store`), 0 failed |
+| `ISOLATESCOPE_BUDGETS=strict cargo test --workspace --release -- budget --nocapture` | 31 passed (4 `isolatescope_analysis` lib, 2 `isolatescope_analysis` `heap_budget`, 14 `isolatescope_app`, 1 `isolatescope_capture` lib, 1 `isolatescope_capture` `perf`, 9 `isolatescope_store`), 0 failed |
 | `jank_lab` live test, profile, `scripts/jank-lab-it.sh profile`, 5 runs | 3 passed, 2 failed (run 2: "one unmounted _LeakyScreenState" left 0, right 1, at step 6; run 3: "jank (tracing): only 0 judged frames"). Debug and profile both passed in Task 18; see "Open decisions" |
 
 ## Measured budgets
@@ -57,7 +57,7 @@ What this verification found:
 
 The 5M-object tests ran at load 5 and passed with their margins; the memory limits are byte counts and do not depend on load.
 
-### `fdt bench-ui` (Step 2): every scenario, 3 runs, two passes
+### `isolatescope bench-ui` (Step 2): every scenario, 3 runs, two passes
 
 Pass 1 ran all 17 scenarios from 15:37 to 15:47 (uptime before each scenario is in appendix B1; load 12.5 for the first, 3.4 to 4.5 for the rest, 7.2 and 7.6 for the last two). Pass 2 ran from 15:49 and was cut short: the display went off at 15:52:14 and `frame-chart` through `heap-analyse` timed out. A third attempt at 18:11 was also cut short (the session locked at 18:10:10), so its output is discarded (kept as `B3-bench-locked-discarded.txt` in the raw folder). So every scenario has pass 1, and `logs-scroll` through `live-logs` also have pass 2.
 
@@ -97,7 +97,7 @@ Notes:
 
 ### Overhead on the profiled app (Step 3, <= 2 % added to frame build time)
 
-Setup, as in M3: `jank_lab` in profile mode (`flutter run -d macos --profile`, `JANK_LAB_FLOAT=1`), `frame_build_sampler` (a second VM client on the `Extension` stream) collecting 150 `Flutter.Frame` build times per sample. "conn" is the real `fdt --connect <vm uri>` window at default settings (memory poll every 500 ms, the GC stream, CPU samples every 15 s, tracing off), started 10 s before sampling; "bare" is the sampler alone. Six interleaved rounds (bare first on odd rounds), the window started and killed each round. The sampler now runs `goto_jank` itself and waits 2 s before it counts frames (`--act`, `--trace`, `--long-ms` are new optional flags; a first attempt that took `since` before the 2 s wait counted the transition frames and is discarded). Load 4.1 falling to 2.5 over the run, 17:57 to 17:59. Raw: appendix C.
+Setup, as in M3: `jank_lab` in profile mode (`flutter run -d macos --profile`, `JANK_LAB_FLOAT=1`), `frame_build_sampler` (a second VM client on the `Extension` stream) collecting 150 `Flutter.Frame` build times per sample. "conn" is the real `isolatescope --connect <vm uri>` window at default settings (memory poll every 500 ms, the GC stream, CPU samples every 15 s, tracing off), started 10 s before sampling; "bare" is the sampler alone. Six interleaved rounds (bare first on odd rounds), the window started and killed each round. The sampler now runs `goto_jank` itself and waits 2 s before it counts frames (`--act`, `--trace`, `--long-ms` are new optional flags; a first attempt that took `since` before the 2 s wait counted the transition frames and is discarded). Load 4.1 falling to 2.5 over the run, 17:57 to 17:59. Raw: appendix C.
 
 | Page | bare median of medians (us) | conn median of medians (us) | paired median delta | p99 delta (median) | Builds >= 40 ms | Verdict |
 |---|---|---|---|---|---|---|
@@ -119,7 +119,7 @@ All four long frames land 0.23 to 0.25 s after a multiple of 15 s from `Connecte
 
 ### Widget-build tracing overhead, once, labelled (M3 open decision 8)
 
-Measured on `/rebuilds` by toggling `ext.flutter.profileUserWidgetBuilds` directly from the sampler (what the "Trace widget builds" switch does in fdt), tracing on against off, six interleaved rounds of 150 frames, no fdt connected, load 4.0 to 5.4. Raw: appendix F.
+Measured on `/rebuilds` by toggling `ext.flutter.profileUserWidgetBuilds` directly from the sampler (what the "Trace widget builds" switch does in IsolateScope), tracing on against off, six interleaved rounds of 150 frames, no IsolateScope connected, load 4.0 to 5.4. Raw: appendix F.
 
 | Round (first, second) | off median (us) | on median (us) | on / off |
 |---|---|---|---|
@@ -134,7 +134,7 @@ Measured on `/rebuilds` by toggling `ext.flutter.profileUserWidgetBuilds` direct
 
 ### Idle memory and CPU, and attach (Step 4)
 
-**Idle, connected, no snapshot.** The plain release binary (`./target/release/fdt --connect <vm uri>`) against an idle profile `jank_lab` on its home screen; a window that draws; the screen unlocked (checked before and after); load 4.1 at the start, 2.3 at the end. 30 s warm-up, then 30 one-second `ps -o rss=,%cpu=` samples. Raw: appendix G. The page the window opened on was not recorded; it restores the last tool.
+**Idle, connected, no snapshot.** The plain release binary (`./target/release/isolatescope --connect <vm uri>`) against an idle profile `jank_lab` on its home screen; a window that draws; the screen unlocked (checked before and after); load 4.1 at the start, 2.3 at the end. 30 s warm-up, then 30 one-second `ps -o rss=,%cpu=` samples. Raw: appendix G. The page the window opened on was not recorded; it restores the last tool.
 
 | Measure | Budget | Measured | Verdict |
 |---|---|---|---|
@@ -143,7 +143,7 @@ Measured on `/rebuilds` by toggling `ext.flutter.profileUserWidgetBuilds` direct
 
 **Which RSS.** The budget is judged on `ps` RSS, as M3 did (172.1 to 172.6 MiB). `top -stats rsize` on the same pid, run right after, showed 366 to 367 MB in its first four samples and 300 to 304 MB after (appendix G), 1.7 to 2.1 times the `ps` figure. The reason is not known: `top` and `ps` count RSS differently on macOS (shared, compressed or purgeable pages are candidates), and I did not check which. If the `top` figure is the right one, the miss is larger. The `top` memory column is not used anywhere else in this record.
 
-A second set came from `fdt.app` (the bundle from `scripts/bundle-macos.sh`) started and driven through the `argent` Mac-app tools, which add their own library to the process. Because of that it is not the primary number. On the Logs page: RSS 222,432 to 222,720 KiB (217.2 MiB, 30 samples), `top` CPU 1.69 % mean, 2.7 % max. On the Memory page as the window restored it (Classes tab, a range selected): RSS 165,504 to 188,384 KiB, `top` CPU mean 11.3 %, max 25 %. A window that finds itself on the Memory page with a range, redrawing, is therefore the expensive case; the idle budget is for "nothing selected" and this was not.
+A second set came from `IsolateScope.app` (the bundle from `scripts/bundle-macos.sh`) started and driven through the `argent` Mac-app tools, which add their own library to the process. Because of that it is not the primary number. On the Logs page: RSS 222,432 to 222,720 KiB (217.2 MiB, 30 samples), `top` CPU 1.69 % mean, 2.7 % max. On the Memory page as the window restored it (Classes tab, a range selected): RSS 165,504 to 188,384 KiB, `top` CPU mean 11.3 %, max 25 %. A window that finds itself on the Memory page with a range, redrawing, is therefore the expensive case; the idle budget is for "nothing selected" and this was not.
 
 **After snapshots (not the idle budget; call 3).** The bundle again, Memory page, after two snapshots of `jank_lab` (#1 at 1:36 of the session, 204,291 objects; #2 at 3:48, 460,818 objects; #2 held, 55 suspects shown, a diff against #1): `ps` RSS 173,568 to 212,368 KiB (169.5 to 207.4 MiB, 30 samples, varying with the OS compressing pages), `top` CPU mean 0.78 %, max 1.1 %. The held index of #2 is about 28 bytes per reachable object, so a few MB; it is not the difference between the sets. The RSS "before" and "after" figures are therefore too close to separate on this machine, because the bundle's own number moved from 165 to 222 MiB without any snapshot. The window was left on the Memory page with the snapshot #1 present: that snapshot was not taken by this record's steps (it was already in the session at the first screenshot, and the session's origin is unknown); it is listed as an oddity.
 
@@ -216,7 +216,7 @@ The ledger's rulings, with their reasons and costs.
 - **Task 18 (step 9):** the plan's "disconnect empties the heap directory" conflicts with call 3; the test checks files survive disconnect, then New Session empties the directory. Cost: none. **Task 18 (3):** the plan's one-second unmount sequence is kept; risk recorded for CI. **Task 18 (4):** wait up to 10 s for 3 new stored samples, each with RSS; no wall-clock span assert.
 - **Task 19 (this record):** the measurement scripts gained optional flags (`--act`, `--trace`, `--long-ms` on `frame_build_sampler`; the connect time on `attach_hold`) so the fetch times and the tracing toggle could be measured; no product code changed. Cost: two small example edits.
 
-**Observed in this verification, and bearing on a ruling:** the Task 18 ruling (3) risk came true once in five live runs (run 2, "one unmounted _LeakyScreenState", left 0, right 1, at the 1 s unmount sequence). **The cause is unknown.** The raw output shows only the assertion at `crates/fdt_capture/tests/jank_lab_live.rs:810` (left 0, right 1). It may be the 1 s unmount timing the ruling accepted, or a real unmount or leak-detection problem in the app or the capture; one failure in five cannot tell them apart. It happened on a Mac at load 4. Run 3's "jank (tracing): only 0 judged frames" (`jank_lab_live.rs:192`) is the same: cause unknown (M3's first live run failed the same way and passed on its second; that is not an explanation).
+**Observed in this verification, and bearing on a ruling:** the Task 18 ruling (3) risk came true once in five live runs (run 2, "one unmounted _LeakyScreenState", left 0, right 1, at the 1 s unmount sequence). **The cause is unknown.** The raw output shows only the assertion at `crates/isolatescope_capture/tests/jank_lab_live.rs:810` (left 0, right 1). It may be the 1 s unmount timing the ruling accepted, or a real unmount or leak-detection problem in the app or the capture; one failure in five cannot tell them apart. It happened on a Mac at load 4. Run 3's "jank (tracing): only 0 judged frames" (`jank_lab_live.rs:192`) is the same: cause unknown (M3's first live run failed the same way and passed on its second; that is not an explanation).
 
 ## Final-review fixes
 
@@ -235,16 +235,16 @@ Numbers 1 to 4, 8 and 10 carry M3's unresolved decisions (M3's 1 to 4, 8, 6 and 
 7. **Heap analysis has 3 B per object of headroom on the replicated heap** (77.0 against 80). Decide whether to leave it (a new allocation on the analysis path then fails the strict budget test) or to find the margin.
 8. **Tracing overhead is not resolved** (above); the copy's "about 30 %" is still the spike figure.
 9. **Known flaky tests** (below), including one M4 test (`memory::hot_restart_moves_polling_to_the_new_group`) the ledger asked the final review to fix, the live test's unmount step (`jank_lab_live.rs:810`, run 2, cause unknown), and its tracing step (`jank_lab_live.rs:192`, "only 0 judged frames", run 3, cause unknown; it was also M3's first-run failure).
-10. **Recent URLs keep the VM token in `settings.json`** (M2 decision 3), **bodies of unknown length are auto-fetched with a 10 s bound** (M2 decision 4), **new session (⌘N) discards the stored session with no confirmation and fires inside inputs** (M2 decision 7), **`fdt --connect` skips recent URLs** (M2 decision 6) and **Windows and Linux paths are read from source only** (M2 decision 5). All unchanged. M3's decision 5 (there is no CI remote) is closed: CI has run since 2026-11-23.
-11. **Heap snapshot files live in `dirs::cache_dir()/fdt/heap`** (macOS `~/Library/Caches/fdt/heap`); the Windows and Linux locations are unchecked.
+10. **Recent URLs keep the VM token in `settings.json`** (M2 decision 3), **bodies of unknown length are auto-fetched with a 10 s bound** (M2 decision 4), **new session (⌘N) discards the stored session with no confirmation and fires inside inputs** (M2 decision 7), **`isolatescope --connect` skips recent URLs** (M2 decision 6) and **Windows and Linux paths are read from source only** (M2 decision 5). All unchanged. M3's decision 5 (there is no CI remote) is closed: CI has run since 2026-11-23.
+11. **Heap snapshot files live in `dirs::cache_dir()/isolatescope/heap`** (macOS `~/Library/Caches/isolatescope/heap`); the Windows and Linux locations are unchecked.
 
 ### Known flaky tests
 
-- `fdt_capture` `memory::hot_restart_moves_polling_to_the_new_group` failed once in a full workspace run (Task 18), passed 3 reruns. M4 code; not fixed. It passed in this run's full workspace run.
-- `fdt_capture` `load_full_body_after_the_app_stopped_changes_nothing` failed once in a full workspace run, passed 2 reruns (pre-existing).
-- `fdt_store` `log_query::hostile_queries_are_bounded` failed a timing check under load once (547 ms); a timing assert in the normal suite, a candidate for `budget::check` (pre-existing).
+- `isolatescope_capture` `memory::hot_restart_moves_polling_to_the_new_group` failed once in a full workspace run (Task 18), passed 3 reruns. M4 code; not fixed. It passed in this run's full workspace run.
+- `isolatescope_capture` `load_full_body_after_the_app_stopped_changes_nothing` failed once in a full workspace run, passed 2 reruns (pre-existing).
+- `isolatescope_store` `log_query::hostile_queries_are_bounded` failed a timing check under load once (547 ms); a timing assert in the normal suite, a candidate for `budget::check` (pre-existing).
 - `lifecycle::new_session_starts_empty_and_keeping_the_connection` hit a settle-helper timeout once under load (M3, Task 11).
-- `fdt_capture` `replay_debug` failed intermittently under load on the M2 baseline.
+- `isolatescope_capture` `replay_debug` failed intermittently under load on the M2 baseline.
 - The live `jank_lab` test: step 6's unmount check failed once in five profile runs here (above), and "only 0 judged frames" with tracing on failed once (as in M3).
 
 ## Author review checklist
@@ -266,8 +266,8 @@ Save screenshots next to this file as `m4-<os>-<theme>-<view>.png`.
 
 All on an awake, unlocked R1, with `uptime` before each batch:
 
-- **bench-ui, again, on a quiet machine:** `cargo build --release -p fdt_app` then, three times each, `./target/release/fdt bench-ui <scenario>` for every scenario, `memory-chart` and `heap-tree` first.
-- **Idle:** `fdt --connect <ws uri>`, one named page, 30 s warm-up, then 30 samples of `ps -o rss=,%cpu= -p <pid>` and a 30-sample `top -l 31 -s 1 -pid <pid> -stats pid,cpu,rsize`; repeat after one snapshot. `ps` CPU decays from the start of the process, use `top`.
+- **bench-ui, again, on a quiet machine:** `cargo build --release -p isolatescope_app` then, three times each, `./target/release/isolatescope bench-ui <scenario>` for every scenario, `memory-chart` and `heap-tree` first.
+- **Idle:** `isolatescope --connect <ws uri>`, one named page, 30 s warm-up, then 30 samples of `ps -o rss=,%cpu= -p <pid>` and a 30-sample `top -l 31 -s 1 -pid <pid> -stats pid,cpu,rsize`; repeat after one snapshot. `ps` CPU decays from the start of the process, use `top`.
 - **The CPU fetch:** repeat the two-run timing (appendix D) after any change to the poll; `frame_build_sampler --long-ms 40` prints the long frames' wall-clock times and `attach_hold` the connect time.
 - **Tracing:** on a fixed workload, `frame_build_sampler --trace on|off`.
 - **Attach, 5 runs:** `scripts/jank-lab-it.sh profile` five times.
@@ -291,7 +291,7 @@ The raw files lived in the run's local working folder and are not kept in the re
 
 ### A. Release budget tests (Step 1)
 
-`FDT_BUDGETS=strict cargo test --workspace --release -- budget --nocapture`, measurement lines and results (the "test ... ok" lines are elided):
+`ISOLATESCOPE_BUDGETS=strict cargo test --workspace --release -- budget --nocapture`, measurement lines and results (the "test ... ok" lines are elided):
 
 ```
 15:36  up 2 days, 22:51, 12 users, load averages: 5.44 5.15 5.29
@@ -690,7 +690,7 @@ memory: gc ok
 heap[0]: wait_ms=324 bytes=5083142 received_ms=Some(12) objects=138600 reachable=137527
 heap[1]: wait_ms=390 bytes=5411846 received_ms=Some(16) objects=154094 reachable=144075
 heap[1]: analysis checks=LeakChecks { states: Done, elements: Done, notifiers: Undecidable("profile") } findings=0 http=Some(HttpHeld { bytes: 32, requests: 0 })
-thread 'live_capture_of_jank_lab' (6403575) panicked at crates/fdt_capture/tests/jank_lab_live.rs:810:5:
+thread 'live_capture_of_jank_lab' (6403575) panicked at crates/isolatescope_capture/tests/jank_lab_live.rs:810:5:
 assertion `left == right` failed: one unmounted _LeakyScreenState
   left: 0
  right: 1
@@ -711,7 +711,7 @@ attach_to_data_ms=126
 first_log_ms=104
 jank: after 3 s frames=117 with_phases=102 timeline_slices=20
 jank: frames=117 with_phases=102 wait_ms=3003
-thread 'live_capture_of_jank_lab' (6407081) panicked at crates/fdt_capture/tests/jank_lab_live.rs:192:5:
+thread 'live_capture_of_jank_lab' (6407081) panicked at crates/isolatescope_capture/tests/jank_lab_live.rs:192:5:
 budget missed: jank (tracing): only 0 judged frames
 exit=101
 17:47  up 3 days,  1:03, 11 users, load averages: 3.78 3.61 3.28
@@ -755,7 +755,7 @@ exit=0
 
 ```
 18:01  up 3 days,  1:16, 11 users, load averages: 4.03 3.43 3.43
---- rebuilds, tracing off/on via ext.flutter.profileUserWidgetBuilds (sampler only, no fdt)
+--- rebuilds, tracing off/on via ext.flutter.profileUserWidgetBuilds (sampler only, no IsolateScope)
 ## round 1 18:01  up 3 days,  1:16, 11 users, load averages: 4.03 3.43 3.43
 trace-off frames=150 first_number=15272 last_number=15421 seconds=2.3 build_us median=2121 mean=2110.4 p90=3510 p99=4677 min=479 max=5392
 trace-on frames=150 first_number=15631 last_number=15780 seconds=1.5 build_us median=1551 mean=1943.4 p90=3255 p99=4848 min=641 max=5744
@@ -855,8 +855,8 @@ locked after? IOConsoleLocked" = No
 30649  1.9  304M+ 304M+
 18:04  up 3 days,  1:19, 11 users, load averages: 2.47 3.16 3.34
 
-=== bundle fdt.app, Memory page as found ===
-bundle fdt.app pid 31618; before snapshot; warm-up 30 s
+=== bundle IsolateScope.app, Memory page as found ===
+bundle IsolateScope.app pid 31618; before snapshot; warm-up 30 s
 18:05  up 3 days,  1:21, 11 users, load averages: 1.82 2.80 3.18
 ps rss_kb cpu% (30 x 1 s)
 165504   2.1
@@ -924,8 +924,8 @@ ps rss_kb cpu% (30 x 1 s)
 31618  12.6 349M+
 18:07  up 3 days,  1:22, 11 users, load averages: 2.54 2.82 3.16
 
-=== bundle fdt.app, Logs page ===
-bundle fdt.app pid 31618; Logs page, connected to idle jank_lab (profile); no snapshot; 30 s after navigating
+=== bundle IsolateScope.app, Logs page ===
+bundle IsolateScope.app pid 31618; Logs page, connected to idle jank_lab (profile); no snapshot; 30 s after navigating
 18:08  up 3 days,  1:23, 11 users, load averages: 2.13 2.66 3.08
 222432   2.1
 222432   0.5
@@ -992,8 +992,8 @@ bundle fdt.app pid 31618; Logs page, connected to idle jank_lab (profile); no sn
 31618  0.9  330M 
 18:09  up 3 days,  1:24, 11 users, load averages: 2.01 2.53 2.99
 
-=== bundle fdt.app, after snapshots #1 and #2 ===
-bundle fdt.app pid 31618; Memory page after snapshots #1 and #2 (#2 held, 460,818 objects); 30 s later
+=== bundle IsolateScope.app, after snapshots #1 and #2 ===
+bundle IsolateScope.app pid 31618; Memory page after snapshots #1 and #2 (#2 held, 460,818 objects); 30 s later
 18:09  up 3 days,  1:25, 11 users, load averages: 2.06 2.46 2.94
 211920   6.6
 211920   3.9

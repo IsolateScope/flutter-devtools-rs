@@ -1,7 +1,7 @@
 # Recorded VM service transcripts
 
 Real traffic between a VM service client and the `fixtures/jank_lab` app, used by tests through
-`fdt_vm::testing::ReplayServer`.
+`isolatescope_vm::testing::ReplayServer`.
 
 | File | Mode |
 |---|---|
@@ -18,11 +18,11 @@ One JSON object per line: `{"t_us": <µs since start>, "dir": "send" | "recv", "
 
 ## Redaction
 
-Every frame is redacted by `fdt_vm::tap::redact` before it is written. Auth tokens in URL paths
+Every frame is redacted by `isolatescope_vm::tap::redact` before it is written. Auth tokens in URL paths
 become `<token>` and the home directory becomes `~`. Base64 strings of 1 KB or more under the
 keys `samples` and `trace` (Perfetto CPU samples) are decoded, every user directory under the macOS and Linux home roots (for example `file:` URLs of the Dart SDK packages)
 in them gets its user name replaced by the same number of `x`, and they are re-encoded.
-The length is unchanged, so the protobuf lengths stay valid. `crates/fdt_vm/tests/recordings_privacy.rs`
+The length is unchanged, so the protobuf lengths stay valid. `crates/isolatescope_vm/tests/recordings_privacy.rs`
 checks that no file here contains a user home-directory path (macOS, Linux or Windows) or a token-like path segment, and decodes every such base64 blob to check it too.
 Do not edit the files by hand; extend `redact` and re-record instead.
 
@@ -35,7 +35,7 @@ scripts/record-jank-lab.sh perf
 ```
 
 The script starts `flutter run --machine` for the fixture, reads the VM service URL from the
-daemon's `app.debugPort` event, runs `crates/fdt_vm/examples/record_jank_lab.rs` against it, and
+daemon's `app.debugPort` event, runs `crates/isolatescope_vm/examples/record_jank_lab.rs` against it, and
 stops only the app it started. The recorder drives the app through the `ext.jank_lab.run` service
 extension (log levels, a 1,000-line print burst, a multi-line record, a reported error, a throwing
 widget in debug, then HTTP requests, a refused connection, a slow request and a WebSocket).

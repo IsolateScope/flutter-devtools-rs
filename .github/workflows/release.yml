@@ -40,7 +40,7 @@ jobs:
             version=$(scripts/release-version.sh)
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
-          echo "fdt version: $version"
+          echo "isolatescope version: $version"
 
   macos:
     name: macOS (universal DMG)
@@ -103,7 +103,7 @@ jobs:
 
       - name: Gate - the app is Developer ID signed with the hardened runtime
         run: |
-          details=$(codesign -dvv target/release/bundle/fdt.app 2>&1)
+          details=$(codesign -dvv target/release/bundle/IsolateScope.app 2>&1)
           echo "$details"
           if ! printf '%s\n' "$details" | grep -q 'Authority=Developer ID Application'; then
             echo "::error::the app is not signed by a Developer ID Application authority"
@@ -116,31 +116,31 @@ jobs:
 
       - name: Smoke test the bundled binary (arm64 and x86_64 slices)
         run: |
-          bin=target/release/bundle/fdt.app/Contents/MacOS/fdt
+          bin=target/release/bundle/IsolateScope.app/Contents/MacOS/isolatescope
           out=$("$bin" --version)
           echo "arm64: $out"
-          [ "$out" = "fdt $VERSION" ] || { echo "::error::arm64 slice: expected 'fdt $VERSION', got '$out'"; exit 1; }
+          [ "$out" = "isolatescope $VERSION" ] || { echo "::error::arm64 slice: expected 'isolatescope $VERSION', got '$out'"; exit 1; }
           out=$(arch -x86_64 "$bin" --version)
           echo "x86_64: $out"
-          [ "$out" = "fdt $VERSION" ] || { echo "::error::x86_64 slice: expected 'fdt $VERSION', got '$out'"; exit 1; }
+          [ "$out" = "isolatescope $VERSION" ] || { echo "::error::x86_64 slice: expected 'isolatescope $VERSION', got '$out'"; exit 1; }
 
       - name: Build and sign the DMG
         env:
           IDENTITY: ${{ steps.keychain.outputs.identity }}
         run: |
           mkdir -p dist
-          scripts/dmg-macos.sh target/release/bundle/fdt.app "dist/fdt-$VERSION-macos-universal.dmg" --sign "$IDENTITY"
+          scripts/dmg-macos.sh target/release/bundle/IsolateScope.app "dist/isolatescope-$VERSION-macos-universal.dmg" --sign "$IDENTITY"
 
       - name: Notarize and staple the DMG
         env:
           APPLE_API_KEY_PATH: ${{ runner.temp }}/AuthKey.p8
           APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
           APPLE_API_ISSUER_ID: ${{ secrets.APPLE_API_ISSUER_ID }}
-        run: scripts/notarize-macos.sh "dist/fdt-$VERSION-macos-universal.dmg"
+        run: scripts/notarize-macos.sh "dist/isolatescope-$VERSION-macos-universal.dmg"
 
       - name: Gate - the DMG is notarized and the app inside is intact and universal
         run: |
-          dmg="dist/fdt-$VERSION-macos-universal.dmg"
+          dmg="dist/isolatescope-$VERSION-macos-universal.dmg"
           spctl --assess --type open --context context:primary-signature -v "$dmg"
           xcrun stapler validate "$dmg"
 
@@ -151,8 +151,8 @@ jobs:
           trap cleanup EXIT
           hdiutil attach -readonly -nobrowse -mountpoint "$mnt" "$dmg"
 
-          codesign --verify --strict --deep "$mnt/fdt.app"
-          archs=$(lipo -archs "$mnt/fdt.app/Contents/MacOS/fdt")
+          codesign --verify --strict --deep "$mnt/IsolateScope.app"
+          archs=$(lipo -archs "$mnt/IsolateScope.app/Contents/MacOS/isolatescope")
           echo "architectures: $archs"
           for arch in arm64 x86_64; do
             case " $archs " in
@@ -185,20 +185,20 @@ jobs:
       - uses: actions/checkout@v4
       - run: rustup show
       - uses: Swatinem/rust-cache@v2
-      - run: cargo build --release --locked -p fdt_app
+      - run: cargo build --release --locked -p isolatescope_app
       - name: Package
         shell: pwsh
-        run: ./scripts/package-windows.ps1 -Binary target/release/fdt.exe -Version $env:VERSION -OutDir dist
+        run: ./scripts/package-windows.ps1 -Binary target/release/isolatescope.exe -Version $env:VERSION -OutDir dist
       - name: Smoke test
         shell: pwsh
         run: |
-          if (Select-String -Path target/release/fdt.exe -Pattern 'VCRUNTIME140' -SimpleMatch -Quiet) {
-              throw 'fdt.exe imports VCRUNTIME140.dll; the static CRT is not in effect'
+          if (Select-String -Path target/release/isolatescope.exe -Pattern 'VCRUNTIME140' -SimpleMatch -Quiet) {
+              throw 'isolatescope.exe imports VCRUNTIME140.dll; the static CRT is not in effect'
           }
-          $out = (& target/release/fdt.exe --version | Out-String).Trim()
+          $out = (& target/release/isolatescope.exe --version | Out-String).Trim()
           Write-Output $out
-          if ($out -ne "fdt $env:VERSION") {
-              Write-Error "expected 'fdt $env:VERSION', got '$out'"
+          if ($out -ne "isolatescope $env:VERSION") {
+              Write-Error "expected 'isolatescope $env:VERSION', got '$out'"
               exit 1
           }
       - uses: actions/upload-artifact@v4
@@ -223,14 +223,14 @@ jobs:
             libvulkan-dev libx11-xcb-dev libxcb1-dev libfontconfig1-dev libfreetype-dev
       - run: rustup show
       - uses: Swatinem/rust-cache@v2
-      - run: cargo build --release --locked -p fdt_app
+      - run: cargo build --release --locked -p isolatescope_app
       - name: Package
-        run: scripts/package-linux.sh target/release/fdt "$VERSION" dist
+        run: scripts/package-linux.sh target/release/isolatescope "$VERSION" dist
       - name: Smoke test
         run: |
-          out=$(target/release/fdt --version)
+          out=$(target/release/isolatescope --version)
           echo "$out"
-          [ "$out" = "fdt $VERSION" ] || { echo "::error::expected 'fdt $VERSION', got '$out'"; exit 1; }
+          [ "$out" = "isolatescope $VERSION" ] || { echo "::error::expected 'isolatescope $VERSION', got '$out'"; exit 1; }
       - uses: actions/upload-artifact@v4
         with:
           name: linux
@@ -256,9 +256,9 @@ jobs:
         working-directory: release
         run: |
           files=(
-            "fdt-$VERSION-macos-universal.dmg"
-            "fdt-$VERSION-windows-x86_64.zip"
-            "fdt-$VERSION-linux-x86_64.tar.gz"
+            "isolatescope-$VERSION-macos-universal.dmg"
+            "isolatescope-$VERSION-windows-x86_64.zip"
+            "isolatescope-$VERSION-linux-x86_64.tar.gz"
           )
           ls -l
           for f in "${files[@]}"; do
@@ -277,7 +277,7 @@ jobs:
         run: |
           # No --clobber: this fails if a release for the tag already exists.
           gh release create "$TAG_NAME" --draft --prerelease --verify-tag --generate-notes \
-            "fdt-$VERSION-macos-universal.dmg" \
-            "fdt-$VERSION-windows-x86_64.zip" \
-            "fdt-$VERSION-linux-x86_64.tar.gz" \
+            "isolatescope-$VERSION-macos-universal.dmg" \
+            "isolatescope-$VERSION-windows-x86_64.zip" \
+            "isolatescope-$VERSION-linux-x86_64.tar.gz" \
             SHA256SUMS

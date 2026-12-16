@@ -1,6 +1,6 @@
 # jank_lab
 
-A small Flutter app with deliberate problems. `fdt` connects to it and the tests run against it. Every scenario is reachable from the home list, or directly with `--dart-define=SCENARIO=<key>`.
+A small Flutter app with deliberate problems. IsolateScope connects to it and the tests run against it. Every scenario is reachable from the home list, or directly with `--dart-define=SCENARIO=<key>`.
 
 Run any scenario in profile mode (jank numbers are only meaningful there):
 

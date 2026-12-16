@@ -8,7 +8,7 @@
 PRODUCT_NAME = jank_lab
 
 // The application's bundle identifier
-PRODUCT_BUNDLE_IDENTIFIER = dev.fdt.jankLab
+PRODUCT_BUNDLE_IDENTIFIER = io.github.isolatescope.jankLab
 
 // The copyright displayed in application information
-PRODUCT_COPYRIGHT = Copyright © 2026 dev.fdt. All rights reserved.
+PRODUCT_COPYRIGHT = Copyright © 2026 io.github.isolatescope. All rights reserved.

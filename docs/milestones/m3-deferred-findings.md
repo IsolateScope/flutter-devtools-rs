@@ -6,7 +6,7 @@ These are review findings that were deliberately not fixed in M3. The per-task r
 
 - ~~`bench_ui::live_perf_checks_that_the_session_grew_and_the_chart_followed` failed in 2 workspace runs under load and passes alone~~ (final fix wave: the cause was deterministic, a growth expectation in wall-clock time against a fixed number of frames per step; it now counts steps and passes with 200 ms per step).
 - `lifecycle::new_session_starts_empty_and_keeping_the_connection` hit a settle-helper timeout once (Task 11), then passed 6 re-runs.
-- `fdt_capture` `replay_debug` failed intermittently under load, also on the baseline (Task 7); not reproduced in 80 runs (Task 9).
+- `isolatescope_capture` `replay_debug` failed intermittently under load, also on the baseline (Task 7); not reproduced in 80 runs (Task 9).
 - One unexplained workspace run with 3 failed tests (Task 22), not reproduced in 4 runs.
 - The `jank_lab` window can stop drawing after a tracing toggle; the live test nudges it with `list` (Task 25).
 

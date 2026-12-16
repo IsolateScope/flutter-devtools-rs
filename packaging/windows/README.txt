@@ -1,14 +1,14 @@
-fdt - a fast, native Flutter DevTools
-=====================================
+IsolateScope - a native profiler for Flutter apps
+==============================================
 
 Run
 ---
-fdt.exe is a single file. Run it from anywhere: double-click it, or start it
-from a terminal:
+isolatescope.exe is a single file. Run it from anywhere: double-click it, or
+start it from a terminal:
 
-    fdt.exe
-    fdt.exe --version
-    fdt.exe --connect <vm-service-url>
+    isolatescope.exe
+    isolatescope.exe --version
+    isolatescope.exe --connect <vm-service-url>
 
 You can leave it where you unzipped it or move it to a folder on your PATH.
 

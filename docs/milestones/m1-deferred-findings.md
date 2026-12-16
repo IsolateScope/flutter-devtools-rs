@@ -15,12 +15,12 @@ These are review findings that were deliberately not fixed in M1. They were tria
 ## Deferred minor findings by task
 
 - **Task 1:** CI release budget step does a full release build while no budget tests exist (until T7) — plan-mandated, cost only.
-- **Task 1:** cargo "unused dependency" manifest warnings until T2/T3/T7 use gpui_kit/fdt_ui/criterion — re-check at final review that none remain.
+- **Task 1:** cargo "unused dependency" manifest warnings until T2/T3/T7 use gpui_kit/isolatescope_ui/criterion — re-check at final review that none remain.
 - **Task 2:** token_usage walker can pass vacuously if read_dir fails / no files found — add assert!(!files.is_empty()).
 - **Task 2:** token check stops at first `#[cfg(test)]` line, so a mid-file cfg(test) item hides the rest of the file (brief-mandated) — document or narrow to `#[cfg(test)]` followed by `mod`.
 - **Task 2:** detector test has one example per regex; rgba/hsla/text_xl/rounded_md/from_secs/px(0.5) uncovered.
-- **Task 3:** theme.rs radius f32→usize cast truncates fractional radius tokens; mono_font.size==12 never asserted; FdtAssets list-union/dedup untested; fonts::load untested.
-- **Task 3:** FdtAssets miss path does O(catalog) Assets.list scan per lookup (gpui caches results; cache the path set if it shows in a profile).
+- **Task 3:** theme.rs radius f32→usize cast truncates fractional radius tokens; mono_font.size==12 never asserted; IsolateScopeAssets list-union/dedup untested; fonts::load untested.
+- **Task 3:** IsolateScopeAssets miss path does O(catalog) Assets.list scan per lookup (gpui caches results; cache the path set if it shows in a profile).
 - **Task 4:** overlapping sync_reduced_motion calls could apply out of order; no log::debug on gsettings failure (KDE not read); off-main-thread read not test-verified.
 - **Task 5:** no test for hide-then-release / repeated set_visible(true); stats not reset on re-show (stale numbers mixed); graph scale divides by refresh without zero clamp; per-render Vec copies; "Draw  "/"Frame " alignment relies on trailing spaces (use fixed-width label cell); redundant test imports.
 - **Task 6:** capacity 0/1 semantics untested/undocumented; selection-only change creating an entry unpinned by test; NavHistory has no Debug derive.

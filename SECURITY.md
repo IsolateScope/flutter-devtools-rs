@@ -11,10 +11,10 @@ reply within a week.
 
 ## Supported versions
 
-fdt has no releases yet. Fixes go into the `master` branch.
+IsolateScope has no releases yet. Fixes go into the `master` branch.
 
 ## Scope
 
-fdt connects to Dart VM services on your machine and on attached devices, and it reads device logs
+IsolateScope connects to Dart VM services on your machine and on attached devices, and it reads device logs
 through `adb` and `xcrun simctl`. Problems in how it handles that data, such as a malicious app
-making fdt run commands or read files it shouldn't, are in scope.
+making IsolateScope run commands or read files it shouldn't, are in scope.
