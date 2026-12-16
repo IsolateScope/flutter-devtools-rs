@@ -1,4 +1,4 @@
-IsolateScope - a fast, native Flutter DevTools
+IsolateScope - a native profiler for Flutter apps
 ==============================================
 
 Run

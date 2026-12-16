@@ -13,7 +13,8 @@
 - **Redacted:** the recorder runs `isolatescope_vm::tap::mask_snapshot_secrets` before writing. User
   names in `/Users/<name>/` and `/home/<name>/` become `x`, and the VM-service auth token
   becomes dots, in both the 1-byte and the UTF-16LE form. Every replacement keeps the length,
-  so the file still parses, and the encoder still rebuilds it byte for byte.
+  so the file still parses, and the encoder still rebuilds it byte for byte. The checked-in
+  snapshot also uses `github/isolatescope` as a fixed-width replacement for the checkout name.
 
 Re-record only when the format or the fixture app changes, and check the result with
 `cargo test -p isolatescope_analysis --test heap_fixture`, which also scans the file for secrets.

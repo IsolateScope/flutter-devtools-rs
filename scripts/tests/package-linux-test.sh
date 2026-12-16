@@ -68,7 +68,7 @@ if [ -f "$archive" ]; then
   mkdir "$work/x"
   tar -xzf "$archive" -C "$work/x"
   desktop="$work/x/$top/share/applications/io.github.isolatescope.isolatescope.desktop"
-  for line in 'Name=IsolateScope' 'Comment=A fast, native Flutter DevTools' 'Exec=isolatescope' 'Icon=isolatescope' 'Categories=Development;Debugger;'; do
+  for line in 'Name=IsolateScope' 'Comment=A native profiler for Flutter apps' 'Exec=isolatescope' 'Icon=isolatescope' 'Categories=Development;Debugger;'; do
     if grep -qxF "$line" "$desktop"; then
       pass "io.github.isolatescope.isolatescope.desktop has $line"
     else

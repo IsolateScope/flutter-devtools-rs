@@ -29,7 +29,7 @@ The final review's triage put these first:
 
 ## Final review minors (not fixed)
 
-- **Linked-socket lookup on the UI thread:** `socket_for` (`fdt_store/src/net.rs`) is a linear scan per WebSockets row, cache cleared every snapshot. Store the linked socket on the request record.
+- **Linked-socket lookup on the UI thread:** `socket_for` (`isolatescope_store/src/net.rs`) is a linear scan per WebSockets row, cache cleared every snapshot. Store the linked socket on the request record.
 - **App-controlled log times can stretch the strip:** records use the app's `LogRecord.time`; a future timestamp stretches the span. Use the event timestamp for the axis, or clamp to now plus a margin.
 - **Profiling stays on after disconnect:** HTTP and socket profiling stay enabled in the app after Disconnect or window close. Disable best-effort on a user disconnect.
 - **The VM connection lingers** up to 10 s after Disconnect/close (body fetches and the log worker hold client clones).

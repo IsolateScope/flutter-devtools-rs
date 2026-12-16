@@ -112,8 +112,7 @@ pub struct DeviceWatchConfig {
     pub processes: Arc<dyn Processes>,
     /// Where the adb forwards IsolateScope holds are recorded (`<config dir>/isolatescope`), so a
     /// later run can remove them if this one dies without doing so. `None` records nothing. The
-    /// record only lasts as long as the forwards it lists, so nothing is carried over from the
-    /// old `fdt` folder.
+    /// record only lasts as long as the forwards it lists, so it is never migrated.
     pub state_dir: Option<PathBuf>,
     pub timing: WatchTiming,
 }

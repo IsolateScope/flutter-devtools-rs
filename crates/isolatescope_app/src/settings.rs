@@ -10,6 +10,9 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
+// Only used to import settings from installations predating IsolateScope.
+const LEGACY_CONFIG_DIR: &str = "fdt";
+
 /// How many recently used app addresses are kept.
 pub const RECENT_URLS_MAX: usize = 5;
 
@@ -155,14 +158,14 @@ impl SettingsStore {
         dirs::config_dir().map(|dir| dir.join("isolatescope").join("settings.json"))
     }
 
-    /// Loads the settings from `default_path()`, first carrying over a file left by the old
-    /// name (`<config dir>/fdt/settings.json`) when there is no new one yet. A failed carry-over
+    /// Loads the settings from `default_path()`, first carrying over a file from a previous
+    /// installation when there is no new one yet. A failed carry-over
     /// is logged and the defaults are used. Without a config directory the store is in memory.
     pub fn load_default() -> Self {
         let (Some(config), Some(path)) = (dirs::config_dir(), Self::default_path()) else {
             return Self::in_memory();
         };
-        let legacy = config.join("fdt").join("settings.json");
+        let legacy = config.join(LEGACY_CONFIG_DIR).join("settings.json");
         match migrate_legacy_settings(&legacy, &path) {
             Ok(true) => log::info!(
                 "copied settings from {} to {}",
@@ -458,7 +461,7 @@ mod tests {
     #[test]
     fn copies_old_settings_when_new_is_missing() {
         let dir = tempfile::tempdir().unwrap();
-        let old = dir.path().join("fdt").join("settings.json");
+        let old = dir.path().join(LEGACY_CONFIG_DIR).join("settings.json");
         let new = dir.path().join("isolatescope").join("settings.json");
         std::fs::create_dir_all(old.parent().unwrap()).unwrap();
         let bytes = b"{\"theme\": \"dark\",\n  \"body_cap_kib\": 64}";
@@ -471,7 +474,7 @@ mod tests {
     #[test]
     fn keeps_new_settings_when_both_exist() {
         let dir = tempfile::tempdir().unwrap();
-        let old = file_in(&dir.path().join("fdt"));
+        let old = file_in(&dir.path().join(LEGACY_CONFIG_DIR));
         let new = file_in(&dir.path().join("isolatescope"));
         std::fs::create_dir_all(old.parent().unwrap()).unwrap();
         std::fs::create_dir_all(new.parent().unwrap()).unwrap();
@@ -485,7 +488,7 @@ mod tests {
     #[test]
     fn does_nothing_when_neither_exists() {
         let dir = tempfile::tempdir().unwrap();
-        let old = file_in(&dir.path().join("fdt"));
+        let old = file_in(&dir.path().join(LEGACY_CONFIG_DIR));
         let new = file_in(&dir.path().join("isolatescope"));
         assert!(!migrate_legacy_settings(&old, &new).unwrap());
         assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 0);

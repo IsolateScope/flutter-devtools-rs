@@ -39,7 +39,7 @@ pub fn open_about(shell_focus: FocusHandle, window: &mut Window, cx: &mut App) {
                                 .text_color(Hsla::from(t.text_muted))
                                 .child(format!("Version {}", env!("CARGO_PKG_VERSION"))),
                         )
-                        .child("A fast, native Flutter DevTools.")
+                        .child("A native profiler for Flutter apps.")
                         .child("Licensed under Apache-2.0."),
                 ),
                 shell_focus.clone(),

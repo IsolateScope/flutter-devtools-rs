@@ -1,7 +1,7 @@
 [Desktop Entry]
 Type=Application
 Name=IsolateScope
-Comment=A fast, native Flutter DevTools
+Comment=A native profiler for Flutter apps
 Exec=isolatescope
 Icon=isolatescope
 Terminal=false

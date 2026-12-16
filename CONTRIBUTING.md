@@ -12,7 +12,7 @@ Thanks for your interest. IsolateScope is in early development, so the most usef
 
 For anything bigger than a small fix, open an issue first and describe what you want to change.
 The design and the milestone plan are in
-[`docs/design/2026-11-18-flutter-devtools-rs-design.md`](docs/design/2026-11-18-flutter-devtools-rs-design.md),
+[`docs/design/2026-11-18-isolatescope-design.md`](docs/design/2026-11-18-isolatescope-design.md),
 and what has shipped so far is recorded in `docs/milestones/`. Agreeing on the approach first saves
 you from rewriting a finished pull request.
 

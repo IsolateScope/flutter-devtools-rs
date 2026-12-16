@@ -10,7 +10,7 @@ Legend: met, missed, not measured (needs the author on a machine with accessibil
 |---|---|
 | `cargo fmt --all --check` | pass |
 | `cargo clippy --workspace --all-targets --locked -- -D warnings` | pass, no warnings |
-| `cargo test --workspace --locked` | 78 passed + 1 ignored (fdt_app), 2 (cli), 28 (fdt_ui), 3 (token_usage); 0 failed |
+| `cargo test --workspace --locked` | 78 passed + 1 ignored (isolatescope_app), 2 (cli), 28 (isolatescope_ui), 3 (token_usage); 0 failed |
 | `cargo test --workspace --release --locked -- budget` | 1 passed (palette ranking, 5,000 items per keystroke) |
 | `cargo deny check licenses` | licenses ok |
 | `flutter analyze` (fixtures/jank_lab) | No issues found |
@@ -20,7 +20,7 @@ Legend: met, missed, not measured (needs the author on a machine with accessibil
 
 Machine state: the Mac was never quiet. 1-minute load was 8.07 at the start; I polled every 60 s for 10 minutes (8.71, 7.41, 5.67, 7.55, 5.12, 12.52, 7.11, 6.40, 7.09, 5.65, 7.71) and it never fell to 3, so the measurements below ran at load about 7 (1-minute load 7.11 before startup, 6.87 after; 6.09 around idle). Treat absolute numbers as 10 to 20 percent worse than a quiet machine. The display was kept awake with `caffeinate -d`.
 
-### Startup (7 runs of `fdt --startup-trace`)
+### Startup (7 runs of `isolatescope --startup-trace`)
 
 `main()`-based numbers come from the trace; exec-based numbers add `pre_main_ms = main_entry_unix_ms - spawn_ms` (spawn wall-clock taken just before launching the process).
 
@@ -91,7 +91,7 @@ Turn the HUD on with the menu item "Show Frame Times" or from the palette. Save 
 
 ## Pending verification
 
-- **First CI run on macOS, Windows and Linux.** The Windows and Linux Rust code has never been compiled or run: `fdt_ui::os` reduced-motion probe, Linux client-side decorations, the Windows title-bar hit-test with `.occlude()`, and the `ctrl-w` Close Window binding.
+- **First CI run on macOS, Windows and Linux.** The Windows and Linux Rust code has never been compiled or run: `isolatescope_ui::os` reduced-motion probe, Linux client-side decorations, the Windows title-bar hit-test with `.occlude()`, and the `ctrl-w` Close Window binding.
 - **`jank_lab` on Flutter 3.41.9.** The lockfile was resolved on Dart 3.13 (transitive `web 1.1.2`); a plain `flutter pub get` should re-resolve it. The new Jank-screen dispose test only goes red on Flutter 3.41 to 3.44.
 - **Measurements in this file** were taken on a loaded machine; re-measure startup and idle CPU on a quiet R1.
 

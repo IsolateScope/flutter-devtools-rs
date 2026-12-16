@@ -2,7 +2,7 @@
 
 Branch `m3-performance`, built from the commit that precedes this record (`c145993`, plus the `cpu_poll` default change described under "CPU polling" and the `p99` column added to `frame_build_sampler`). R1: Apple M3 Max, macOS, 14 cores, 120 Hz display, release build. Run on the night of 21 November 2026 (00:59 to 01:55 local). Corrected after its review the same day: the miss count, the load during the second overhead run, which statements are hypotheses, the memory units and the attach comparison. Nothing was re-measured; the fix round added two unit tests.
 
-**Final fix wave (after the whole-branch review, 21 November 2026).** The three-reviewer whole-branch review found no critical issue; its important findings were fixed in one wave (commits after `d77def3`). Where a fix changes a figure in this record, the figure is updated and marked "(final fix wave)"; a figure the wave could change but did not re-measure is marked "pending re-measure". The rest of this record is the Task 26 verification as it was. After the wave: `cargo test --workspace` 902 passed, 0 failed, 12 ignored; `FDT_BUDGETS=strict cargo test --workspace --release -- budget` 28 passed (the two new ones are a contrast test and a capture test whose names contain "budget"); the live `jank_lab` test passed on the second of two profile runs (the first judged 0 frames with tracing on: no janky frame with phases arrived in its window).
+**Final fix wave (after the whole-branch review, 21 November 2026).** The three-reviewer whole-branch review found no critical issue; its important findings were fixed in one wave (commits after `d77def3`). Where a fix changes a figure in this record, the figure is updated and marked "(final fix wave)"; a figure the wave could change but did not re-measure is marked "pending re-measure". The rest of this record is the Task 26 verification as it was. After the wave: `cargo test --workspace` 902 passed, 0 failed, 12 ignored; `ISOLATESCOPE_BUDGETS=strict cargo test --workspace --release -- budget` 28 passed (the two new ones are a contrast test and a capture test whose names contain "budget"); the live `jank_lab` test passed on the second of two profile runs (the first judged 0 frames with tracing on: no janky frame with phases arrived in its window).
 
 **Timeline clicks (ruling R22, after the wave's re-review).** A click on a Timeline lane opens its target at once, on mouse-up. A double-click clears the range only on the Timeline's ruler and on the session strip, as the plan and spec say; on a lane it is two clicks. (The wave had delayed every lane click by 500 ms so that a double-click on a lane could clear the range instead.)
 
@@ -18,7 +18,7 @@ What this verification found:
 - **Not resolvable:** the overhead on `/rebuilds`, whose build is about 1 ms and varies by 10 % between rounds, so 2 % cannot be seen on this machine.
 - **Missed, with the dominant cost:** draw p99 on five scenarios, by the median of three runs: `logs-search` and `tool-switch` (M2's open decision 1, unchanged), `strip-drag` (3.4 ms in M2), and the new `frame-details` and `trace-zoom` (`net-filter` missed in one run of three and is met on the median); the Logs search keystroke latency in milliseconds (19.6 against 16, still inside 2 frames); idle memory of the connected window, 153.3 MiB (160.8 MB) against 150 MB, a miss in either unit (measured with a window that was not presenting frames).
 - **Changed in code:** the default `cpu_poll` is now 15 s (ruling R6, below), as a precaution. One of two overhead runs crossed the 20 µs median line, and that run had an 80 to 110 ms frame in every connected sample. That a CPU-sample fetch causes that frame is a hypothesis: the other run had such a frame in 1 of 6 samples, and no run logged fetch times. The re-measure at 15 s is pending.
-- **Not measured, because the Mac's screen locked partway through** (`CGSSessionScreenIsLocked = 1` at some point between 01:30 and 01:33, checked again at 01:35, 01:42, 01:45, 01:54 and 01:55; the display had gone to sleep, and `jank_lab` stopped drawing, so no frames reached it or `fdt`): the 15 s re-measurement of the CPU poll, the 600-frame CPU-poll run (one of four rounds got its bare half before the lock), the widget-build tracing overhead, the quiet-machine re-run of the draw misses, and the five attach-to-data runs, along with the in-window part of attach to data (only `attach_ms` was taken, once). Nothing is estimated; see "Not measured".
+- **Not measured, because the Mac's screen locked partway through** (`CGSSessionScreenIsLocked = 1` at some point between 01:30 and 01:33, checked again at 01:35, 01:42, 01:45, 01:54 and 01:55; the display had gone to sleep, and `jank_lab` stopped drawing, so no frames reached it or IsolateScope): the 15 s re-measurement of the CPU poll, the 600-frame CPU-poll run (one of four rounds got its bare half before the lock), the widget-build tracing overhead, the quiet-machine re-run of the draw misses, and the five attach-to-data runs, along with the in-window part of attach to data (only `attach_ms` was taken, once). Nothing is estimated; see "Not measured".
 
 ## Automated checks (all green)
 
@@ -27,7 +27,7 @@ What this verification found:
 | `cargo fmt --all --check` | pass |
 | `cargo clippy --workspace --all-targets -- -D warnings` | pass, no warnings |
 | `cargo test --workspace` | 862 passed, 0 failed, 12 ignored (the ignored ones include the live `jank_lab` test) |
-| `FDT_BUDGETS=strict cargo test --workspace --release -- budget --nocapture` | 26 passed (4 `fdt_analysis`, 12 `fdt_app`, 1 `fdt_capture`, 9 `fdt_store`), 0 failed |
+| `ISOLATESCOPE_BUDGETS=strict cargo test --workspace --release -- budget --nocapture` | 26 passed (4 `isolatescope_analysis`, 12 `isolatescope_app`, 1 `isolatescope_capture`, 9 `isolatescope_store`), 0 failed |
 | `jank_lab` live test | run once against a profile app with the screen locked: connected (`attach_ms=126`), then failed at its first `goto_logs` because the app was not drawing. Not counted. It passed in Task 25 on an unlocked machine (profile and debug). |
 
 ## Measured budgets
@@ -50,7 +50,7 @@ What this verification found:
 | Network filter over 100k requests | <= 16 ms | worst 0.36 to 1.02 ms | met |
 | Palette per keystroke, 5,000 items | <= 8 ms | worst 1.71 ms | met |
 
-### `fdt bench-ui` (Step 2): every scenario, 3 runs
+### `isolatescope bench-ui` (Step 2): every scenario, 3 runs
 
 `uptime` before each batch: 1:00 load 11.37 12.23 13.76; 1:01 load 11.14 12.02 13.57; 1:02 load 9.22 11.34 13.20. The display refreshes at 8.333 ms (120 Hz, reported by the display); the interval budget is therefore 8.833 ms (ruling R16 of M2: the larger of the plan's and one refresh period, plus 0.5 ms). The screen was unlocked for all three batches. The load average was already 11 to 14 before I started anything, and a `top` sample taken right after the batches showed no process above 0.1 % CPU, so I could not identify its source; the numbers may carry noise from other activity on the machine (9 login sessions).
 
@@ -85,7 +85,7 @@ Notes:
 
 ### Overhead on the profiled app (Step 3, <= 2 % added to frame build time)
 
-Setup: `jank_lab` built in profile mode (`flutter run -d macos --profile`, `JANK_LAB_FLOAT=1`), driven to `/jank` and `/rebuilds` with `ext.jank_lab.run` (`goto_jank`, `goto_rebuilds`). `frame_build_sampler` (a second VM client on the `Extension` stream only) collects 150 `Flutter.Frame` build times per sample. "conn" is the real `fdt --connect <vm uri>` window, default settings (tracing off, `cpu_poll` 5 s at the time of this run), connected for 10 s before sampling; "bare" is the sampler alone. Six interleaved rounds (bare first on odd rounds, conn first on even rounds), the window started and killed each round. Raw: appendix C.
+Setup: `jank_lab` built in profile mode (`flutter run -d macos --profile`, `JANK_LAB_FLOAT=1`), driven to `/jank` and `/rebuilds` with `ext.jank_lab.run` (`goto_jank`, `goto_rebuilds`). `frame_build_sampler` (a second VM client on the `Extension` stream only) collects 150 `Flutter.Frame` build times per sample. "conn" is the real `isolatescope --connect <vm uri>` window, default settings (tracing off, `cpu_poll` 5 s at the time of this run), connected for 10 s before sampling; "bare" is the sampler alone. Six interleaved rounds (bare first on odd rounds, conn first on even rounds), the window started and killed each round. Raw: appendix C.
 
 Run 2 (the recorded run; a second `jank_lab` instance; 1-minute load 11.3 falling to 5.5 during the `/jank` rounds, and 3.8 falling to 2.0 during the `/rebuilds` rounds):
 
@@ -114,11 +114,11 @@ Rule: measure the `/jank` build median and p99 with `cpu_poll` at 5 s against no
 | Run 2, 6 x 150 frames | -2 us | -3 us | 94 ms in 1 round |
 | Planned 600-frame run, 4 rounds | not completed: round 1's bare half only (median 24,527 us, p99 26,199 us, max 36,981 us, 600 frames in 16.2 s); the screen locked before its connected half | | |
 
-Run 1 crosses the median line, so under R6's rule the default is now **15 s** (`crates/fdt_capture/src/config.rs`, pinned by a unit test). This is a precaution: run 2 crossed neither line, and that the long frames come from fetches is a hypothesis (see the notes above). **The re-measurement at 15 s was not possible** (screen locked), so it is open: decision 4, and the "Pending verification" list. If the hypothesis holds, a hitch comes at most every 15 s while frames are drawn. The VM keeps about 40 s of samples, so nothing is lost; the cost is that the CPU samples for a slow frame arrive up to 15 s late (the Frame details pane already shows its "Pending" state and "Fetch now").
+Run 1 crosses the median line, so under R6's rule the default is now **15 s** (`crates/isolatescope_capture/src/config.rs`, pinned by a unit test). This is a precaution: run 2 crossed neither line, and that the long frames come from fetches is a hypothesis (see the notes above). **The re-measurement at 15 s was not possible** (screen locked), so it is open: decision 4, and the "Pending verification" list. If the hypothesis holds, a hitch comes at most every 15 s while frames are drawn. The VM keeps about 40 s of samples, so nothing is lost; the cost is that the CPU samples for a slow frame arrive up to 15 s late (the Frame details pane already shows its "Pending" state and "Fetch now").
 
 ### Idle memory and CPU, and attach (Step 4)
 
-**Real window, connected, app idle on the home screen: measured, but with the screen locked** (`CGSSessionScreenIsLocked = 1`), so the window was not presenting frames. `fdt --connect <vm uri>` (the capture host installs from a timer since Task 1, so it connects without frames; the 54 MiB difference from the unconnected window below says it did), 30 s warm-up, 30 one-second `ps -o rss=,%cpu=` samples. `uptime` before 1:40, load 5.62 4.65 5.40. Raw: appendix E.
+**Real window, connected, app idle on the home screen: measured, but with the screen locked** (`CGSSessionScreenIsLocked = 1`), so the window was not presenting frames. `isolatescope --connect <vm uri>` (the capture host installs from a timer since Task 1, so it connects without frames; the 54 MiB difference from the unconnected window below says it did), 30 s warm-up, 30 one-second `ps -o rss=,%cpu=` samples. `uptime` before 1:40, load 5.62 4.65 5.40. Raw: appendix E.
 
 Units: `ps` reports RSS in KiB (1,024 bytes), and the figures here are KiB / 1,024 = MiB, with decimal MB where the budget is compared. The spec writes the budget as "150 MB" without saying which; the miss holds under either reading. (The first version of this record divided KiB by 1,000, as M2's record did.)
 
@@ -131,10 +131,10 @@ Where the 153 MiB comes from (same night, same machine, release builds, 15 s set
 
 | Process | RSS |
 |---|---|
-| `fdt` at M2 (`1b9cd1f`), window only, not connected | 69.1 MiB (70,784 KiB) |
-| `fdt` at M3, window only, not connected | 98.9 MiB (101,232 KiB; 98.7 MiB on a second run), +29.7 MiB since M2 |
+| IsolateScope at M2 (`1b9cd1f`), window only, not connected | 69.1 MiB (70,784 KiB) |
+| IsolateScope at M3, window only, not connected | 98.9 MiB (101,232 KiB; 98.7 MiB on a second run), +29.7 MiB since M2 |
 | `attach_hold` (the capture without a window), connected to the idle app | 50.5 MiB at 1 s, 59.0 MiB at 6 s, 59.5 to 60.2 MiB over the next 20 s |
-| `fdt` at M3, connected | 152.7 to 153.3 MiB |
+| IsolateScope at M3, connected | 152.7 to 153.3 MiB |
 
 M2's record said 54 to 56 MB for an unconnected window (54,336 to 56,288 KiB, which is 53.1 to 55.0 MiB); the M2 build run here gave 69.1 MiB (the machine and the window size differ), so about +30 MiB is the comparable growth. Two parts to explain, **neither investigated**: the window alone grew by about 30 MiB (M3 views, fonts or caches created at startup), and the capture, which M2's record gave as 3.2 MB (3,216 KiB, 3.1 MiB), now holds about 50 to 60 MiB with nothing captured (5 logs, 0 frames). Candidates are the Perfetto and timeline decode buffers, the rayon and tokio pools, and the store's pre-sized chunks. This is open decision 3.
 
@@ -147,7 +147,7 @@ M2's record said 54 to 56 MB for an unconnected window (54,336 to 56,288 KiB, wh
 | Widget-build tracing overhead (labelled, once) | the screen locked before it; the "+29 %" is the Q5.3 spike figure |
 | CPU-poll re-measurement at 15 s, and the 600-frame 5 s run | the screen locked |
 | `frame-details` and the other draw misses on the quietest run | by the time load was low, the batches were done and the screen then locked |
-| `fdt` window drawing while connected to a live app | `jank_lab` stops drawing when the display sleeps; the window idle numbers above are for a window that drew nothing |
+| IsolateScope window drawing while connected to a live app | `jank_lab` stops drawing when the display sleeps; the window idle numbers above are for a window that drew nothing |
 | Attach to first live data, 5 runs | `jank_lab_live` needs a drawing app after connecting; one `attach_ms` only |
 | Refresh-rate budget on a 60 Hz display | the only display is 120 Hz |
 | Cold start (first paint <= 200 ms, interactive <= 400 ms) and palette open (one frame) | not run in this verification; M3 builds the Performance and Timeline views when the window opens, so both can have moved since M2 |
@@ -160,7 +160,7 @@ These are the plan's 14 calls, with what the verification can say about each.
 
 1. **Timeline polled as JSON, Perfetto only for CPU samples.** Kept. Ingest runs at 3.41 M events/s (3.52 M with the decoder the poller ships, after the final fix wave, which also caps one poll at 2 s of timeline and catches up in steps).
 2. **Poll every 500 ms; the `Timeline` stream only while tracing is on.** Kept. Not re-measured here.
-3. **fdt leaves the app's timeline streams alone, adding `Dart` and `Embedder` if missing.** Kept.
+3. **IsolateScope leaves the app's timeline streams alone, adding `Dart` and `Embedder` if missing.** Kept.
 4. **A slow frame is `max(build, raster)` over the budget, janky beyond twice the budget.** Kept; the strip's colouring changed from M2 as planned. The budget comes from the display (8.333 ms here).
 5. **Replayed and duplicate frames are dropped.** Kept; pinned by the replay tests.
 6. **CPU samples are fetched every 5 s while the app draws.** **Changed to 15 s** as a precaution after the measurement above: one of two runs crossed R6's median line; the re-measure at 15 s is pending. The brief of Task 10 required this check; it moved here by ruling R6.
@@ -194,12 +194,12 @@ These are the plan's 14 calls, with what the verification can say about each.
 Numbers 1 to 7 are carried from M2's record, with the numbering made consecutive; 8 onward are new in M3.
 
 1. **Draw p99 for Logs search and tool switch is 6.3 and 7.1 ms against 4 ms** (M2: 6.5 and 6.9). Cost: reshaping a full page of text per frame. Meeting it needs visible changes (fewer text runs per row, no ligatures). Decide: change the design, or accept about 8 ms for these two interactions.
-2. **Draw p99 for the M3 pages: `frame-details` 4.5, `trace-zoom` 4.3, `strip-drag` 4.3 against 4 ms** (and `net-filter` once at 4.2). Final fix wave: `frame-details` re-run three times at load 3.8 to 4.9: 5.03, 4.30, 4.59 ms (median 4.59), still over. The wave stopped the pane being rebuilt on every snapshot publish while data streams (reviewer B measured 21 rebuilds for 10 unrelated publishes; now 0), but this scenario uses a fixed snapshot and a new frame per step, so it does not exercise that; a streaming variant of `frame-details` would. `trace-zoom` and `strip-drag`: pending re-measure. `frame-details`: as Task 24b measured it, the pane draw (text shaping of Related rows, about 1.5 ms) lands on the table's scrollbar-animation re-render (about 1.8 ms). Options Task 24b listed and did not apply: a visible scrollbar mode for the frames table, applying the pane result one frame later (+8 ms latency), or virtualising Related below the fold. The quiet-machine re-run could not be taken (see above); re-run first (`./target/release/fdt bench-ui frame-details`, three times).
+2. **Draw p99 for the M3 pages: `frame-details` 4.5, `trace-zoom` 4.3, `strip-drag` 4.3 against 4 ms** (and `net-filter` once at 4.2). Final fix wave: `frame-details` re-run three times at load 3.8 to 4.9: 5.03, 4.30, 4.59 ms (median 4.59), still over. The wave stopped the pane being rebuilt on every snapshot publish while data streams (reviewer B measured 21 rebuilds for 10 unrelated publishes; now 0), but this scenario uses a fixed snapshot and a new frame per step, so it does not exercise that; a streaming variant of `frame-details` would. `trace-zoom` and `strip-drag`: pending re-measure. `frame-details`: as Task 24b measured it, the pane draw (text shaping of Related rows, about 1.5 ms) lands on the table's scrollbar-animation re-render (about 1.8 ms). Options Task 24b listed and did not apply: a visible scrollbar mode for the frames table, applying the pane result one frame later (+8 ms latency), or virtualising Related below the fold. The quiet-machine re-run could not be taken (see above); re-run first (`./target/release/isolatescope bench-ui frame-details`, three times).
 3. **Idle memory of the connected window is 153.3 MiB (160.8 MB) against 150 MB**, a miss in either unit, measured with a window that was not drawing. The window alone grew from 69.1 to 98.9 MiB since M2 and the capture alone is about 50 to 60 MiB with nothing captured (M2: 3.1 MiB). Decide whether to find and trim the growth (the likely places are listed above) or to move the budget; repeat the measurement with a drawing window first. Final fix wave: reviewer A traced the capture's 50 to 60 MiB to one ring-sized `getVMTimeline` reply decoded through a `Value` tree, whose peak the allocator keeps. The poller now decodes with the typed pass (events converted as they are read) and asks for at most 2 s of timeline per call. Against reviewer A's fake idle VM service (`attach_hold`, release, RSS after 7 s), a first reply of 33,000 events now leaves 26.9 MiB (59.9 MiB before), one of 4,762 events 11.0 MiB (15.7), and the idle feed alone 7.0 MiB (7.3). The connected window's 153.3 MiB: pending re-measure against a live app.
 4. **The CPU-poll default and a possible hitch.** In one of two overhead runs every connected sample had one 80 to 110 ms frame. The hypothesis is that each CPU-sample fetch causes it, but the other run had such a frame in 1 of 6 samples and nothing tied the frames to a fetch. The default is now 15 s as a precaution; the re-measurement is pending, and it should record when each fetch is sent so long frames can be matched to fetches. If the hypothesis holds, decide whether that is acceptable for a tool that must add under 2 %, or whether the fetch should be made on demand (when a slow frame is opened) with a longer interval in the background. The VM keeps only about 40 s of samples.
 5. **The first CI run.** No GitHub remote yet; `ci.yml` (including the live `jank_lab` job and the release budget step) has never run.
 6. **Recent URLs keep the VM token in `settings.json`** (M2 decision 3). Store it, or store only host and port and ask again.
-7. **Bodies of unknown length are auto-fetched with a 10 s bound** (M2 decision 4), **new session (⌘N) discards the stored session with no confirmation and fires inside inputs** (M2 decision 7), **`fdt --connect` skips recent URLs** (M2 decision 6), and **Windows and Linux paths are read from source only** (M2 decision 5). All unchanged. M2 decision 8 (a live-publishing bench) is closed: `live-logs` and `live-perf` exist and pass.
+7. **Bodies of unknown length are auto-fetched with a 10 s bound** (M2 decision 4), **new session (⌘N) discards the stored session with no confirmation and fires inside inputs** (M2 decision 7), **`isolatescope --connect` skips recent URLs** (M2 decision 6), and **Windows and Linux paths are read from source only** (M2 decision 5). All unchanged. M2 decision 8 (a live-publishing bench) is closed: `live-logs` and `live-perf` exist and pass.
 8. **Widget-build tracing cost is a planning figure.** "Trace widget builds" says "about 30 %" in its copy; that number is from the spike (Q5.3), not from the finished app. Measure it once, labelled, with `profileUserWidgetBuilds` on `/rebuilds` (command in "Pending verification").
 9. **Known flaky tests** (see below). Decide whether to fix them before CI starts. Final fix wave: the first one, `bench_ui::live_perf_checks_that_the_session_grew_and_the_chart_followed`, had a deterministic cause (its growth expectation was in wall-clock time against a fixed two frames per step) and is fixed; the check counts steps, and a test runs it with 200 ms per step.
 
@@ -207,7 +207,7 @@ Numbers 1 to 7 are carried from M2's record, with the numbering made consecutive
 
 - ~~`bench_ui::live_perf_checks_that_the_session_grew_and_the_chart_followed` failed under load in 2 workspace runs and passes alone.~~ Final fix wave: the expected growth was `elapsed / 80 ms` frames against a test feed of 2 frames per step, so any run slower than about 160 ms per step failed; it now counts steps (`live_perf_passes_on_a_slow_machine` sleeps 200 ms per step).
 - `lifecycle::new_session_starts_empty_and_keeping_the_connection` hit a settle-helper timeout once under load (Task 11) and passed 6 re-runs.
-- Also from the ledger: `fdt_capture` `replay_debug` failed intermittently under load on the M2 baseline (not reproduced in 80 runs), and one workspace run of Task 22 had 3 failures not reproduced in 4 runs.
+- Also from the ledger: `isolatescope_capture` `replay_debug` failed intermittently under load on the M2 baseline (not reproduced in 80 runs), and one workspace run of Task 22 had 3 failures not reproduced in 4 runs.
 
 ## Author review checklist
 
@@ -215,7 +215,7 @@ Save screenshots next to this file as `m3-<os>-<theme>-<view>.png`.
 
 - [ ] Visual review of the Performance tabs (Frames, CPU, Rebuilds, Raw trace) and the Timeline page, in light and dark, on macOS, Windows and Linux: the frame chart with its budget line, the frames table, frame details with a slow-frame sentence and the Related block, the CPU bottom-up, top-down and flame views, the Rebuilds table, the Raw trace (with the UI and raster threads), the Timeline lanes (frames, requests, logs, navigation, GC, findings), the debug-mode banner, and the "Trace widget builds" setting and its copy.
 - [ ] On Windows and Linux, check the thread and raster slice names (fact Q12: event names, the default streams and the platform-thread merge were verified only on Flutter 3.47 on macOS; confirm the Raw trace tab and the phase matching find the UI and raster threads on the other two).
-- [ ] Check the refresh-rate budget on a 60 Hz display: the strip's bar colours and heights, the frame chart's budget line and its label, and `fdt bench-ui` reporting `refresh_ms` near 16.7 and `refresh_source` `display`.
+- [ ] Check the refresh-rate budget on a 60 Hz display: the strip's bar colours and heights, the frame chart's budget line and its label, and `isolatescope bench-ui` reporting `refresh_ms` near 16.7 and `refresh_source` `display`.
 - [ ] Keyboard-only pass over the new commands: the tool shortcuts for Performance and Timeline, next and previous slow frame, J and K in the frames table, the palette items for frames and CPU functions, the cross-links ("Show all in Network", and from a log or request to its frame).
 - [ ] A real app (not `jank_lab`): the slow-frame sentence on a janky frame in profile mode, the Rebuilds tab with "Trace widget builds" on, and the debug-mode banner in a debug run.
 - [ ] A hot restart and a full restart in profile mode: the run ends or continues, frames and CPU samples of the old run stay, profiling is put back on a user disconnect.
@@ -236,10 +236,10 @@ The original list follows as written for M3.
 
 All on an awake, unlocked R1, with `uptime` before each batch:
 
-- **bench-ui, the misses again:** `cargo build --release -p fdt_app` then, three times each, `./target/release/fdt bench-ui <logs-search|tool-switch|strip-drag|frame-details|trace-zoom|net-filter>`.
-- **CPU poll at 15 s:** start a profile `jank_lab` (`JANK_LAB_FLOAT=1 flutter run -d macos --profile`), go to `/jank` (`ext.jank_lab.run` with `goto_jank`), and run 4 interleaved rounds of `frame_build_sampler --uri <ws uri> --frames 600` with and without `fdt --connect <ws uri>` (now 15 s). Pass: median delta <= 20 us, p99 delta <= 1 ms, no build over 40 ms in connected rounds. Record when each CPU fetch is sent (the capture does not log successful fetches today), so that a long frame can be matched to a fetch or ruled out as one.
+- **bench-ui, the misses again:** `cargo build --release -p isolatescope_app` then, three times each, `./target/release/isolatescope bench-ui <logs-search|tool-switch|strip-drag|frame-details|trace-zoom|net-filter>`.
+- **CPU poll at 15 s:** start a profile `jank_lab` (`JANK_LAB_FLOAT=1 flutter run -d macos --profile`), go to `/jank` (`ext.jank_lab.run` with `goto_jank`), and run 4 interleaved rounds of `frame_build_sampler --uri <ws uri> --frames 600` with and without `isolatescope --connect <ws uri>` (now 15 s). Pass: median delta <= 20 us, p99 delta <= 1 ms, no build over 40 ms in connected rounds. Record when each CPU fetch is sent (the capture does not log successful fetches today), so that a long frame can be matched to a fetch or ruled out as one.
 - **Tracing overhead, labelled:** the same on `/rebuilds`, with and without the "Trace widget builds" switch on in the connected window.
-- **Idle memory and CPU of the connected window while drawing:** `fdt --connect`, home screen, 30 s warm-up, then 30 samples of `ps -o rss=,%cpu= -p <pid>` one second apart (`ps` reports KiB; divide by 1,024 for MiB). Budgets: RSS <= 150 MB, CPU <= 1 %.
+- **Idle memory and CPU of the connected window while drawing:** `isolatescope --connect`, home screen, 30 s warm-up, then 30 samples of `ps -o rss=,%cpu= -p <pid>` one second apart (`ps` reports KiB; divide by 1,024 for MiB). Budgets: RSS <= 150 MB, CPU <= 1 %.
 - **Attach to first live data, 5 runs:** `scripts/jank-lab-it.sh profile` five times (it prints `attach_ms`, `attach_to_data_ms`, `first_log_ms`).
 - **The first CI run** on macOS, Windows and Linux.
 - **Windows and Linux** code paths and slice names.
@@ -249,7 +249,7 @@ All on an awake, unlocked R1, with `uptime` before each batch:
 
 ### A. Release budget tests (Step 1)
 
-`FDT_BUDGETS=strict cargo test --workspace --release -- budget --nocapture`, measurement lines and results only (the "test ... ok" lines are elided):
+`ISOLATESCOPE_BUDGETS=strict cargo test --workspace --release -- budget --nocapture`, measurement lines and results only (the "test ... ok" lines are elided):
 
 ```
  0:59  up 5 days,  9:16, 9 users, load averages: 11.82 12.28 13.87
@@ -483,11 +483,11 @@ conn only 0 of 600 frames arrived
 
 ### E. Idle memory and CPU (Step 4)
 
-Connected `fdt`, locked screen. First line is `uptime`, then samples as `rss_kb cpu%` (`ps` RSS, in KiB), one per second after a 30 s warm-up, then `uptime`.
+Connected IsolateScope, locked screen. First line is `uptime`, then samples as `rss_kb cpu%` (`ps` RSS, in KiB), one per second after a 30 s warm-up, then `uptime`.
 
 ```
  1:40  up 5 days,  9:57, 9 users, load averages: 5.62 4.65 5.40
-fdt pid 893; warm-up 30 s; samples (rss_kb cpu%)
+isolatescope pid 893; warm-up 30 s; samples (rss_kb cpu%)
 156352   0.0
 156352   0.4
 156352   0.1
@@ -521,6 +521,6 @@ fdt pid 893; warm-up 30 s; samples (rss_kb cpu%)
  1:41  up 5 days,  9:58, 9 users, load averages: 3.35 4.16 5.16
 ```
 
-Decomposition runs (single samples, same night): M2 `fdt` (1b9cd1f) unconnected `70784 0.0` (KiB), M3 `fdt` unconnected `101232 0.0` (101024 on a second run), `attach_hold` connected: 51,696 KiB at 1 s rising to 51,936 at 5 s and 60,432 at 6 s; 60,896 to 61,600 KiB over the following 20 s with CPU 0.0 to 0.1 %. The M2 `fdt --connect` run at 70,720 KiB cannot have been connected (the capture host installs from a frame there, and the screen was locked); only its unconnected number is used.
+Decomposition runs (single samples, same night): M2 IsolateScope (1b9cd1f) unconnected `70784 0.0` (KiB), M3 IsolateScope unconnected `101232 0.0` (101024 on a second run), `attach_hold` connected: 51,696 KiB at 1 s rising to 51,936 at 5 s and 60,432 at 6 s; 60,896 to 61,600 KiB over the following 20 s with CPU 0.0 to 0.1 %. The M2 `isolatescope --connect` run at 70,720 KiB cannot have been connected (the capture host installs from a frame there, and the screen was locked); only its unconnected number is used.
 
-Attach: `FDT_JANK_LAB=1 cargo test --release -p fdt_capture --test jank_lab_live -- --ignored --nocapture` against the idle profile app: `attach_ms=126 debug=false`, then `panicked at crates/fdt_capture/tests/jank_lab_live.rs:74:17` (the `goto_logs` action never saw its screen mount).
+Attach: `ISOLATESCOPE_JANK_LAB=1 cargo test --release -p isolatescope_capture --test jank_lab_live -- --ignored --nocapture` against the idle profile app: `attach_ms=126 debug=false`, then `panicked at crates/isolatescope_capture/tests/jank_lab_live.rs:74:17` (the `goto_logs` action never saw its screen mount).

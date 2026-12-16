@@ -1,11 +1,11 @@
 # Release builds: design
 
 Date: 2026-12-15. Pulls the packaging part of milestone M8 (spec §12.2) forward so other
-developers can download fdt instead of building it from source.
+developers can download IsolateScope instead of building it from source.
 
 ## Intent
 
-fdt is public under the IsolateScope organisation but has no downloads. A Flutter developer who
+IsolateScope is public under the IsolateScope organisation but has no downloads. A Flutter developer who
 wants to try it has to install Rust and build it. Pushing a version tag should produce installable
 builds for macOS, Windows and Linux on a GitHub Release.
 
@@ -13,10 +13,10 @@ builds for macOS, Windows and Linux on a GitHub Release.
 
 - A `v*` tag builds all three platforms and attaches the files, plus `SHA256SUMS`, to a draft
   GitHub Release marked pre-release.
-- macOS: a universal (arm64 and x86_64) `fdt.app` in a DMG, signed with a Developer ID
+- macOS: a universal (arm64 and x86_64) `IsolateScope.app` in a DMG, signed with a Developer ID
   Application certificate under the hardened runtime, notarized and stapled. It opens with a
   double-click and no Gatekeeper warning.
-- Windows: a zip holding `fdt.exe`, with the icon embedded. Unsigned.
+- Windows: a zip holding `isolatescope.exe`, with the icon embedded. Unsigned.
 - Linux: a tar.gz with the binary, a `.desktop` file, icons, LICENSE and a note on runtime libraries.
 - A manual dry run builds, signs and notarizes everything and uploads the files as workflow
   artifacts without creating a release.
@@ -55,13 +55,13 @@ builds for macOS, Windows and Linux on a GitHub Release.
 
 ## Decisions (open to change)
 
-- Bundle ID changes from the placeholder `dev.fdt.app` to `io.github.isolatescope.fdt`.
+- Bundle ID: `io.github.isolatescope.isolatescope`.
 - Releases are tagged `vMAJOR.MINOR.PATCH`; the first is `v0.1.0` and is marked pre-release.
-- Artifact names: `fdt-<version>-macos-universal.dmg`, `fdt-<version>-windows-x86_64.zip`,
-  `fdt-<version>-linux-x86_64.tar.gz`, `SHA256SUMS`.
+- Artifact names: `isolatescope-<version>-macos-universal.dmg`, `isolatescope-<version>-windows-x86_64.zip`,
+  `isolatescope-<version>-linux-x86_64.tar.gz`, `SHA256SUMS`.
 - `bundle-macos.sh` gains `--universal` and `--sign <identity>` and keeps its current
   ad-hoc local behaviour with no arguments. DMG creation is a separate `scripts/dmg-macos.sh`.
-- The Windows icon is embedded by a `build.rs` in `fdt_app` using the `winresource` crate,
+- The Windows icon is embedded by a `build.rs` in `isolatescope_app` using the `winresource` crate,
   active only on Windows.
 - Linux arm64 and Windows arm64 are out of scope for now.
 
@@ -74,5 +74,5 @@ first-run notes.
 ## Verification
 
 A dry run on the branch must show: the DMG passes `spctl --assess --type open` and
-`xcrun stapler validate`; the app inside launches (`fdt --version`); the Windows and Linux
-binaries run `fdt --version`; `SHA256SUMS` matches. Only then is a tag cut.
+`xcrun stapler validate`; the app inside launches (`isolatescope --version`); the Windows and Linux
+binaries run `isolatescope --version`; `SHA256SUMS` matches. Only then is a tag cut.

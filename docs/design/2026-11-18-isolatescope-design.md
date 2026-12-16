@@ -1,8 +1,8 @@
-# Flutter DevTools replacement in Rust: design
+# IsolateScope design
 
 - **Date:** 2026-11-18
 - **Status:** Approved 2026-11-18. What has shipped so far is recorded in `docs/milestones/`.
-- **Working name:** `fdt` (a placeholder for crates, the binary and the file extension; the product name is still open)
+- **Executable:** `isolatescope`
 
 ---
 
@@ -17,7 +17,7 @@
 
 DevTools shows raw data and leaves the developer to work out the answer.
 
-**What we are building.** `fdt` is a native desktop app for macOS, Windows and Linux, written in Rust. It connects to a running Flutter app and answers three questions faster than DevTools can:
+**What we are building.** IsolateScope is a native desktop app for macOS, Windows and Linux, written in Rust. It connects to a running Flutter app and answers three questions faster than DevTools can:
 
 - Why did this frame jank?
 - What is leaking?
@@ -93,7 +93,7 @@ The Dart VM service is JSON-RPC over WebSocket, exposed by debug and profile bui
 | HTTP | `ext.dart.io.httpEnableTimelineLogging`, `ext.dart.io.getHttpProfile` (with `updatedSince`), `getHttpProfileRequest`, `clearHttpProfile` | debug, profile |
 | Sockets, WebSockets | `ext.dart.io` socket profiling extensions (the builder verifies the exact names) | debug, profile |
 | Logs and errors | `Logging` stream (`dart:developer log`), `Stdout`/`Stderr`, `Flutter.Error` (structured errors), `Flutter.Navigation` (route changes) | debug, profile |
-| Finding running apps | **Step 1, find the DTD instances.** Each running Dart Tooling Daemon (DTD) writes a registry file named after its pid into the Dart support directory. On macOS that is `~/Library/Application Support/Dart/dtd/<pid>`, a JSON file with `wsUri`, `epoch`, `pid`, `dartVersion` and `workspaceRoot`. `dart tooling-daemon --list --machine` prints the same list. **Step 2, find the apps.** Call `ConnectedApp.getVmServices` on each DTD. Flutter apps register automatically in debug and profile mode unless run with `--no-dds`. **Step 3, apps the Flutter tool did not start.** A Flutter app in debug or profile mode logs `The Dart VM service is listening on <url>` when it starts. On booted iOS simulators, where each app is a process on the Mac, `fdt` spots a new Flutter app among the host's processes and reads its line with one `xcrun simctl spawn <udid> log show` query. On Android devices it follows `adb logcat`, with `adb forward` for the port. It lists those apps too. The iPhone watcher is not built yet (pending spike S1), so apps on a phone appear only through DTD. See the device-log discovery design. | — |
+| Finding running apps | **Step 1, find the DTD instances.** Each running Dart Tooling Daemon (DTD) writes a registry file named after its pid into the Dart support directory. On macOS that is `~/Library/Application Support/Dart/dtd/<pid>`, a JSON file with `wsUri`, `epoch`, `pid`, `dartVersion` and `workspaceRoot`. `dart tooling-daemon --list --machine` prints the same list. **Step 2, find the apps.** Call `ConnectedApp.getVmServices` on each DTD. Flutter apps register automatically in debug and profile mode unless run with `--no-dds`. **Step 3, apps the Flutter tool did not start.** A Flutter app in debug or profile mode logs `The Dart VM service is listening on <url>` when it starts. On booted iOS simulators, where each app is a process on the Mac, IsolateScope spots a new Flutter app among the host's processes and reads its line with one `xcrun simctl spawn <udid> log show` query. On Android devices it follows `adb logcat`, with `adb forward` for the port. It lists those apps too. The iPhone watcher is not built yet (pending spike S1), so apps on a phone appear only through DTD. See the device-log discovery design. | — |
 
 ### 5.2 Consequences that shape the design
 
@@ -128,7 +128,7 @@ The Dart VM service is JSON-RPC over WebSocket, exposed by debug and profile bui
 | Option | Trade-offs | Verdict |
 |--------|-----------|---------|
 | Attach only | Zero setup. Loses requests sent before connecting. Leak detection is limited to heap analysis. State changes are not visible at all. | Rejected |
-| **Attach + optional probe package** | Everything works by attaching. One debug-only dependency (`fdt_probe`) unlocks capture from app launch, confirmed leak detection, and state-management events (BLoC, Riverpod). The cost is maintaining a Dart package alongside the Rust app. | **Chosen** |
+| **Attach + optional probe package** | Everything works by attaching. One debug-only dependency (`isolatescope_probe`) unlocks capture from app launch, confirmed leak detection, and state-management events (BLoC, Riverpod). The cost is maintaining a Dart package alongside the Rust app. | **Chosen** |
 | Probe required | Simplest to build, but nobody can try the app without setting it up first. That is a poor first impression for a tool meant to beat DevTools. | Rejected |
 
 ### 6.3 Main window layout (decided: B, separate tools, with four additions)
@@ -139,7 +139,7 @@ Three layouts were mocked up:
 - **B:** a sidebar of separate tools
 - **C:** a findings-first inbox
 
-The user chose **B**. Plain B loses your place when you switch tools, which is one of the original complaints. Four additions fix that: a shared time range, back/forward history, a Timeline page and cross-links (§8.2). The mockup is saved next to this document as `2026-11-18-flutter-devtools-rs-layout-mockup.html`.
+The user chose **B**. Plain B loses your place when you switch tools, which is one of the original complaints. Four additions fix that: a shared time range, back/forward history, a Timeline page and cross-links (§8.2). See the [layout mockup](2026-11-18-isolatescope-layout-mockup.html).
 
 ## 7. Decisions made in conversation
 
@@ -159,8 +159,8 @@ The user chose **B**. Plain B loses your place when you switch tools, which is o
 ### 8.1 Connecting
 
 - **Start screen.** It lists running Flutter apps with no setup.
-  - **How apps are found.** `fdt` watches the DTD registry directory (§5.1) and connects to each DTD listed there. Registry entries whose pid is no longer running are ignored. It then lists every app each DTD knows about: app name, device, mode (debug or profile), Flutter version and workspace folder. The list updates live as apps start and stop. Apps opened on a simulator or Android device without the Flutter tool come from a device watcher that reads their logs. A log-found app is first contacted 3 s after it is seen, so the Flutter tool's own connection and its DTD listing arrive first; if DTD lists the same app, the DTD row wins. Rows found in logs leave within about 5 s of the app quitting (a pid check on simulators, two failed TCP checks in a row on Android). The watcher's processes and adb forwards are removed when `fdt` quits, and on SIGTERM, SIGINT or SIGHUP; ones left by a crash are removed at the next start. Only addresses from discovery or pasted by the user are used, and log-found ones only if they are loopback.
-  - **Locations on each OS.** The builder confirms the registry directory on Windows and Linux (the Dart support directory under `%APPDATA%` and the XDG locations). If a location can't be determined, `fdt` falls back to running `dart tooling-daemon --list --machine` with the `dart` found on `PATH` or in a configured SDK.
+  - **How apps are found.** IsolateScope watches the DTD registry directory (§5.1) and connects to each DTD listed there. Registry entries whose pid is no longer running are ignored. It then lists every app each DTD knows about: app name, device, mode (debug or profile), Flutter version and workspace folder. The list updates live as apps start and stop. Apps opened on a simulator or Android device without the Flutter tool come from a device watcher that reads their logs. A log-found app is first contacted 3 s after it is seen, so the Flutter tool's own connection and its DTD listing arrive first; if DTD lists the same app, the DTD row wins. Rows found in logs leave within about 5 s of the app quitting (a pid check on simulators, two failed TCP checks in a row on Android). The watcher's processes and adb forwards are removed when IsolateScope quits, and on SIGTERM, SIGINT or SIGHUP; ones left by a crash are removed at the next start. Only addresses from discovery or pasted by the user are used, and log-found ones only if they are loopback.
+  - **Locations on each OS.** The builder confirms the registry directory on Windows and Linux (the Dart support directory under `%APPDATA%` and the XDG locations). If a location can't be determined, IsolateScope falls back to running `dart tooling-daemon --list --machine` with the `dart` found on `PATH` or in a configured SDK.
   - **Connecting.** Press Enter on an app to connect.
   - **Manual options.** A field accepts a pasted VM service URL in either the `http://…/token=/` or `ws://…/ws` form, which covers `--no-dds` and remote cases. Recent session files are listed too.
 - **One connected app per window.** Multiple windows are allowed.
@@ -174,7 +174,7 @@ The user chose **B**. Plain B loses your place when you switch tools, which is o
 - **Runs within a session.**
   - **Hot reload and hot restart** continue the current run.
   - **A full restart or a reconnect** to a new process continues the same session as a new **run**.
-  - **What a run carries.** Each run has its own VM clock, isolate ids and object ids. The store, time axis, cross-link ids, MCP ids and `.fdtsession` format all carry a run id from the start.
+  - **What a run carries.** Each run has its own VM clock, isolate ids and object ids. The store, time axis, cross-link ids, MCP ids and `.isolatescopesession` format all carry a run id from the start.
   - **On screen.** Timelines place runs one after another, with a labelled divider. The time range can span runs.
   - **Starting fresh.** "New session" (⌘N) starts with no prior data.
 
@@ -219,7 +219,7 @@ The user chose **B**. Plain B loses your place when you switch tools, which is o
 - **Frames tab.** A frame chart with an 8.3 ms or 16.7 ms budget line, matched to the device's refresh rate (from `Flutter.Frame` data and device info). Below it is a frames table: number, total, build, raster, widgets rebuilt.
 - **Slow frame details.** Selecting a slow frame opens its explanation:
   - a phase breakdown (build, layout, paint, raster) with the phase that ran over highlighted
-  - **the reason in one sentence**, for example "setState in CartBadge rebuilt the whole ProductGrid (386 widgets)", produced by heuristics in `fdt_analysis`
+  - **the reason in one sentence**, for example "setState in CartBadge rebuilt the whole ProductGrid (386 widgets)", produced by heuristics in `isolatescope_analysis`
   - the most-rebuilt widgets in that frame
   - the busiest Dart functions in that frame (from CPU samples)
   - related requests and log lines
@@ -243,7 +243,7 @@ The user chose **B**. Plain B loses your place when you switch tools, which is o
 - **Body capture (design call).**
   - **Copied when they arrive.** Bodies are copied into the session as soon as each request completes, not on click. They therefore survive disconnects, appear in exports and work offline.
   - **Size caps.** Each body is stored up to 1 MB and truncated beyond that, with the full size noted. While still connected, a "Load full body" action fetches the rest. All bodies share a 200 MB budget inside the recording cap, evicted oldest first. Both caps are configurable.
-  - **The app's own copy.** By default `fdt` does **not** clear the app-side HTTP profile, because that would wipe data for DevTools or an IDE attached at the same time. Two measures limit the distortion:
+  - **The app's own copy.** By default IsolateScope does **not** clear the app-side HTTP profile, because that would wipe data for DevTools or an IDE attached at the same time. Two measures limit the distortion:
     - The Memory tool shows how much of the app's heap the HTTP profile holds, where the snapshot lets us attribute it, and labels it "held by HTTP recording".
     - A setting, "Free app memory after copying requests", turns on periodic `clearHttpProfile` after each copy.
 - **WebSockets tab** and **Errors tab** (failed or 4xx/5xx requests).
@@ -297,13 +297,13 @@ The user chose **B**. Plain B loses your place when you switch tools, which is o
   - the selected range
   - the whole session
 
-  Heap snapshots are included only if the user chooses, because they are large. The format is a single `.fdtsession` file: a versioned, zstd-compressed container with one section per stream plus metadata (app, device, mode, Flutter and Dart versions, probe version, time base).
+  Heap snapshots are included only if the user chooses, because they are large. The format is a single `.isolatescopesession` file: a versioned, zstd-compressed container with one section per stream plus metadata (app, device, mode, Flutter and Dart versions, probe version, time base).
 - **Opening a session file** shows the same UI, read-only, with an "Offline" badge. All tools, cross-links and searches work.
 - **Forward compatibility.** The format carries a version, and newer apps open older files.
 
 ### 8.6 Agent access (MCP)
 
-- The running app hosts a **read-only** MCP server bound to localhost with a per-run token. Agents launch `fdt mcp`, a stdio bridge in the same binary, which finds the running app through a per-user discovery file and proxies to it.
+- The running app hosts a **read-only** MCP server bound to localhost with a per-run token. Agents launch `isolatescope mcp`, a stdio bridge in the same binary, which finds the running app through a per-user discovery file and proxies to it.
 - **Tools exposed:**
   - `list_sessions`
   - `get_findings(range?)`
@@ -329,14 +329,14 @@ The user chose **B**. Plain B loses your place when you switch tools, which is o
 - MCP on or off.
 - Update check on or off.
 
-### 8.8 The optional probe package (`fdt_probe`, Dart)
+### 8.8 The optional probe package (`isolatescope_probe`, Dart)
 
-- **Setup.** Add a dependency and call `FdtProbe.init()` at the start of `main`. In release mode it compiles to a no-op and is tree-shaken out.
+- **Setup.** Add a dependency and call `IsolateScopeProbe.init()` at the start of `main`. In release mode it compiles to a no-op and is tree-shaken out.
 - **What it adds:**
   - **Capture from app launch.** It turns on HTTP and socket profiling before the first request. It also buffers navigation and state events in a bounded ring (5,000 events by default) until a tool connects; the tool drains the ring through a service extension.
   - **State events.** A `BlocObserver` adapter and a Riverpod `ProviderObserver` adapter send events through `developer.postEvent`. Values are summarised (type name plus truncated `toString`) with a size cap.
   - **Confirmed leaks (debug).** Built on `FlutterMemoryAllocations` disposal events with weak references and GC checks. The builder should evaluate depending on `package:leak_tracker` before reimplementing this.
-- **Protocol.** Service extensions under `ext.fdt.*` and events named `fdt.*`, with a protocol version. The app shows when the probe is present, its version, and a clear message on a version mismatch.
+- **Protocol.** Service extensions under `ext.isolatescope.*` and events named `isolatescope.*`, with a protocol version. The app shows when the probe is present, its version, and a clear message on a version mismatch.
 - **Discovery.** Each tool's empty state mentions the probe only where it would help, for example State, and Network when the session started late.
 
 ## 9. Architecture
@@ -345,29 +345,29 @@ The user chose **B**. Plain B loses your place when you switch tools, which is o
 
 ```
 crates/
-  fdt_vm/        VM service and DTD clients: JSON-RPC over WebSocket, typed subset, streams, reconnect
-  fdt_store/     time-indexed session store: append-only chunks per stream, immutable snapshots for readers
-  fdt_analysis/  frame explanation, rebuild attribution, CPU aggregation, heap graph,
-                 dominators and retaining paths, leak scans, cross-stream correlation
-  fdt_session/   .fdtsession export and import
-  fdt_mcp/       MCP server and stdio bridge
-  fdt_ui/        design system: tokens, themes, core components, custom canvases (charts, lanes, flame)
-  fdt_app/       GPUI application: windows, tools, palette, navigation history; builds the `fdt` binary
-probe/           Dart package fdt_probe
+  isolatescope_vm/        VM service and DTD clients: JSON-RPC over WebSocket, typed subset, streams, reconnect
+  isolatescope_store/     time-indexed session store: append-only chunks per stream, immutable snapshots for readers
+  isolatescope_analysis/  frame explanation, rebuild attribution, CPU aggregation, heap graph,
+                          dominators and retaining paths, leak scans, cross-stream correlation
+  isolatescope_session/   .isolatescopesession export and import
+  isolatescope_mcp/       MCP server and stdio bridge
+  isolatescope_ui/        design system: tokens, themes, core components, custom canvases (charts, lanes, flame)
+  isolatescope_app/       GPUI application: windows, tools, palette, navigation history; builds the `isolatescope` binary
+probe/                    Dart package isolatescope_probe
 fixtures/
-  jank_lab/      Flutter app with deliberate jank, leaks, failing requests, state churn, deep trees
-  recordings/    recorded VM service transcripts and stress datasets for tests and benchmarks
+  jank_lab/               Flutter app with deliberate jank, leaks, failing requests, state churn, deep trees
+  recordings/             recorded VM service transcripts and stress datasets for tests and benchmarks
 ```
 
-The core crates (`fdt_vm`, `fdt_store`, `fdt_analysis`, `fdt_session`, `fdt_mcp`) have **no GPUI dependency**. They can be tested headless, and they isolate us from GPUI churn.
+The core crates (`isolatescope_vm`, `isolatescope_store`, `isolatescope_analysis`, `isolatescope_session`, `isolatescope_mcp`) have **no GPUI dependency**. They can be tested headless, and they isolate us from GPUI churn.
 
 ### 9.2 Threads and data flow
 
 ```
-VM service / DTD ──WebSocket──► fdt_vm (async runtime, own threads)
+VM service / DTD ──WebSocket──► isolatescope_vm (async runtime, own threads)
                                   │ decoded events
                                   ▼
-                               fdt_store (append, index)  ──► analysis jobs (worker pool)
+                               isolatescope_store (append, index)  ──► analysis jobs (worker pool)
                                   │ new generation published                 │ results
                                   ▼                                          ▼
                      UI thread: reads an immutable snapshot of the current generation;
@@ -446,16 +446,16 @@ UI quality is part of done. A feature that works but misses these targets is not
 ### 10.3 How the budgets are enforced
 
 - **Frame-time HUD.** A command palette action, "Show frame times", overlays live p50/p95/p99 frame times, a frame-time graph and dropped-frame counts.
-- **UI benchmark harness** (`fdt bench-ui`). It replays scripted scroll, zoom, search and tool-switch sequences over the stress datasets and prints frame-time percentiles as JSON.
+- **UI benchmark harness** (`isolatescope bench-ui`). It replays scripted scroll, zoom, search and tool-switch sequences over the stress datasets and prints frame-time percentiles as JSON.
 - **Core benchmarks** (`criterion`) cover ingest, level-of-detail building, search, dominators and session I/O.
 - **CI.** Runs on macOS, Windows and Linux. It gates on core benchmarks and on whatever headless UI-thread metric the builder can measure reliably. A regression over 10 % fails the build.
 - **Release checklist.** GPU frame times are verified manually on R1–R3 before each release.
 
 ### 10.4 Design system
 
-Everything visual comes from tokens in `fdt_ui::theme`. Views never hard-code colours, sizes, radii or durations; the builder adds a check that enforces this.
+Everything visual comes from tokens in `isolatescope_ui::theme`. Views never hard-code colours, sizes, radii or durations; the builder adds a check that enforces this.
 
-**Colour.** Semantic tokens, each defined for dark and light. Values started from the approved mockups and were tuned during M1 planning to meet the contrast rules below. `fdt_ui::tokens` is the source of truth.
+**Colour.** Semantic tokens, each defined for dark and light. Values started from the approved mockups and were tuned during M1 planning to meet the contrast rules below. `isolatescope_ui::tokens` is the source of truth.
 
 | Token | Dark | Light |
 |-------|------|-------|
@@ -504,7 +504,7 @@ Everything visual comes from tokens in `fdt_ui::theme`. Views never hard-code co
 ### 10.5 States every view must design
 
 - **Loading.** A skeleton appears only if loading takes longer than 150 ms, so spinners never flash. Long operations show determinate progress and can be cancelled.
-- **Empty.** Says what will appear here and the single action that gets it, including the shortcut. For example: "No requests yet. Requests appear as your app makes them. Started recording late? Add fdt_probe to capture from launch."
+- **Empty.** Says what will appear here and the single action that gets it, including the shortcut. For example: "No requests yet. Requests appear as your app makes them. Started recording late? Add isolatescope_probe to capture from launch."
 - **Error.** Says in plain language what happened and what to do next. Raw details are collapsible and copyable.
 - **Disconnected.** Data stays, a banner shows automatic reconnection, and export is still available.
 - **Mode mismatch.** The debug or profile banners from §8.1.
@@ -525,7 +525,7 @@ Everything visual comes from tokens in `fdt_ui::theme`. Views never hard-code co
 ## 11. Testing strategy
 
 - **Core crates** are built test-first. VM service behaviour is tested against **recorded transcripts**: real JSON-RPC traffic captured from `jank_lab` in debug and profile mode, replayed deterministically.
-- **Integration tests** run `jank_lab` as a desktop app in profile and debug mode on CI, connect `fdt` headless (core crates only), and assert on findings. Examples: the deliberate jank produces a slow frame attributed to the right widget; the deliberate leak shows up with the expected retaining path; the failing endpoint appears in Errors.
+- **Integration tests** run `jank_lab` as a desktop app in profile and debug mode on CI, connect IsolateScope headless (core crates only), and assert on findings. Examples: the deliberate jank produces a slow frame attributed to the right widget; the deliberate leak shows up with the expected retaining path; the failing endpoint appears in Errors.
 - **The probe** gets Dart unit tests plus an integration test through `jank_lab`.
 - **UI** uses GPUI's test context for view logic: navigation history, range propagation, palette filtering and keyboard handling.
 - **Performance** gates are as in §10.3.
@@ -542,7 +542,7 @@ The project is open source in a public GitHub repository.
   - It matches `gpui` and `gpui-component`.
   - It includes an explicit patent grant.
   - Companies can adopt it without legal review.
-- **The `fdt_probe` Dart package: BSD-3-Clause**, the Dart and Flutter ecosystem convention. It is compiled into other people's apps, so it must stay permissive. It is published on pub.dev; the publisher is chosen at first release.
+- **The `isolatescope_probe` Dart package: BSD-3-Clause**, the Dart and Flutter ecosystem convention. It is compiled into other people's apps, so it must stay permissive. It is published on pub.dev; the publisher is chosen at first release.
 - **Zed's GPL-3.0 crates must not be copied.** Zed's `gpui` crate is Apache-2.0, but its application crates (`ui`, `picker`, `title_bar`, `workspace` and others) are GPL-3.0. They can be read for ideas but never copied. The command palette, title bar and other chrome are built on `gpui` and `gpui-component`.
 - **Licence check in CI.** `cargo-deny` enforces an allow-list of compatible dependency licences: Apache-2.0, MIT, BSD, ISC, Zlib, Unicode, 0BSD and CC0. OFL covers the bundled fonts, which are assets rather than crates.
   - MPL-2.0 is allowed only for crates named one by one: `dwrote` (GPUI's Windows font backend), `option-ext` (through `dirs`) and `cbindgen` (a build-time tool). MPL-2.0 is file-level copyleft, and these crates are used unmodified. Any new MPL crate needs a decision first.
@@ -569,8 +569,8 @@ Each milestone gets its own implementation plan and ends shippable to the author
 | M3 | Performance | Frame ingest; timeline ingest and level-of-detail summaries; phase breakdown and slow-frame explanation; CPU tab; profile-mode rebuild tracing; Timeline page with lanes; cross-links |
 | M4 | Memory | Memory chart; allocation profile; heap snapshot pipeline; dominators; retaining paths; single-snapshot leak scan; "go there and back" diff |
 | M5 | Widget tree | Debug-mode inspector tree, details and layout explorer; rebuild counts with source links; open in editor |
-| M6 | Probe | `fdt_probe` package: capture from launch, BLoC and Riverpod adapters, confirmed leaks; State tool and lane |
-| M7 | Sessions and agents | Rolling buffer caps; `.fdtsession` export and import; offline mode; MCP server and stdio bridge |
+| M6 | Probe | `isolatescope_probe` package: capture from launch, BLoC and Riverpod adapters, confirmed leaks; State tool and lane |
+| M7 | Sessions and agents | Rolling buffer caps; `.isolatescopesession` export and import; offline mode; MCP server and stdio bridge |
 | M8 | Ship | Packaging and signing on all three OSes; update check; full polish pass against §10; release performance verification on R1–R3 |
 
 **Definition of done for every milestone:**
@@ -584,20 +584,19 @@ Each milestone gets its own implementation plan and ends shippable to the author
 
 These were not discussed explicitly. Each is a proposal with a reason:
 
-1. **Working name `fdt`**, a placeholder until a product name is chosen.
-2. **Bundled Inter and JetBrains Mono** instead of system fonts. Dense tables need identical metrics everywhere; native feel comes from window chrome, menus and shortcuts.
-3. **BLoC and Riverpod adapters first.** Both have global observer hooks. Provider comes later.
-4. **Flutter web is out of v1.** Its VM service surface and network story differ.
-5. **One app per window**, with multiple windows allowed.
-6. **Recording caps of 30 minutes / 1 GB by default**, with the last 60 seconds as the default export.
-7. **"Trace widget builds" is off by default** because of its overhead on the profiled app.
-8. **MCP is read-only.** Actions on the app stay with the Dart MCP server.
-9. **No telemetry and no servers of our own.** The update check uses GitHub Releases. Crash reports go through a pre-filled GitHub issue the user chooses to submit.
-10. **Leak detection without the probe** relies on SDK-internal field names, kept in one versioned table that is checked per Flutter release.
-11. **Supported versions** are current stable Flutter plus the three releases before it, with `bloc` 9+ and Riverpod 3+ (§5.3).
-12. **HTTP bodies are copied into the session when they arrive**, at up to 1 MB each and 200 MB in total. The app-side profile is not cleared by default, so tools attached at the same time are not affected (§8.3).
-13. **A full restart continues the same session as a new run.** Run ids are built in from the start (§8.1).
-14. **Licences: Apache-2.0 for the app and BSD-3-Clause for the probe.** Zed's GPL code is not copied (§12.1).
+1. **Bundled Inter and JetBrains Mono** instead of system fonts. Dense tables need identical metrics everywhere; native feel comes from window chrome, menus and shortcuts.
+2. **BLoC and Riverpod adapters first.** Both have global observer hooks. Provider comes later.
+3. **Flutter web is out of v1.** Its VM service surface and network story differ.
+4. **One app per window**, with multiple windows allowed.
+5. **Recording caps of 30 minutes / 1 GB by default**, with the last 60 seconds as the default export.
+6. **"Trace widget builds" is off by default** because of its overhead on the profiled app.
+7. **MCP is read-only.** Actions on the app stay with the Dart MCP server.
+8. **No telemetry and no servers of our own.** The update check uses GitHub Releases. Crash reports go through a pre-filled GitHub issue the user chooses to submit.
+9. **Leak detection without the probe** relies on SDK-internal field names, kept in one versioned table that is checked per Flutter release.
+10. **Supported versions** are current stable Flutter plus the three releases before it, with `bloc` 9+ and Riverpod 3+ (§5.3).
+11. **HTTP bodies are copied into the session when they arrive**, at up to 1 MB each and 200 MB in total. The app-side profile is not cleared by default, so tools attached at the same time are not affected (§8.3).
+12. **A full restart continues the same session as a new run.** Run ids are built in from the start (§8.1).
+13. **Licences: Apache-2.0 for the app and BSD-3-Clause for the probe.** Zed's GPL code is not copied (§12.1).
 
 ## 15. Left to the builder
 
