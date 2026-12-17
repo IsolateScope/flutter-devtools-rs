@@ -65,7 +65,7 @@ keychain and the key file are deleted at the end of the job.
 | Secret | What it holds | Where it comes from |
 | --- | --- | --- |
 | `MACOS_CERT_P12` | The Developer ID Application certificate with its private key, exported as a `.p12` file and base64 encoded | Keychain Access: select the certificate with its key, File, Export Items |
-| `MACOS_CERT_PASSWORD` | The password chosen for that `.p12` export | Chosen at export time |
+| `MACOS_CERT_PASSWORD` | The password chosen for that `.p12` export | Use the exact export password. A blank value works only for a certificate exported with a blank password. |
 | `APPLE_API_KEY_P8` | The text of the App Store Connect API key (`.p8` file) used for notarization | App Store Connect, Users and Access, Integrations |
 | `APPLE_API_KEY_ID` | The ID of that API key | The same page |
 | `APPLE_API_ISSUER_ID` | The issuer ID of the account | The same page |

@@ -45,8 +45,10 @@ setup() {
     echo "MACOS_CERT_P12 is empty: signing secrets are not available to this run" >&2
     exit 2
   fi
-  if [ -z "${MACOS_CERT_PASSWORD:-}" ]; then
-    echo "MACOS_CERT_PASSWORD is empty: signing secrets are not available to this run" >&2
+  # A PKCS#12 export may have a blank password. Pass it explicitly to security
+  # and let the importer validate it, without falling back to an interactive prompt.
+  if [ -z "${MACOS_CERT_PASSWORD+x}" ]; then
+    echo "MACOS_CERT_PASSWORD is unset: signing secrets are not available to this run" >&2
     exit 2
   fi
   [ "$(uname -s)" = Darwin ] || { echo "ci-macos-keychain.sh only runs on macOS" >&2; exit 1; }
