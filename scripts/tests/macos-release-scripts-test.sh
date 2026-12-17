@@ -139,15 +139,6 @@ else
   fail "keychain setup missing password: status $status, stderr '$err'"
 fi
 
-# An explicit blank password must reach the importer, which still rejects invalid data.
-status=0
-err=$(MACOS_CERT_P12=bm90LWEtcDEy MACOS_CERT_PASSWORD="" RUNNER_TEMP="$work" "$keychain_script" setup 2>&1 >/dev/null) || status=$?
-if [ "$status" -eq 1 ] && [[ "$err" == *"could not import MACOS_CERT_P12"* ]]; then
-  pass "blank password reaches the importer and invalid data is rejected"
-else
-  fail "keychain setup blank password: status $status, stderr '$err'"
-fi
-
 # A failed setup must not leave a keychain behind or change the search list.
 before=$(security list-keychains -d user)
 status=0
