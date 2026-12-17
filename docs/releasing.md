@@ -28,6 +28,12 @@ Every release the workflow creates is marked as a pre-release.
    with `cargo check`), and merge the change to `master`. `scripts/release-version.sh` prints the
    version the workflow will use, and `scripts/release-version.sh vX.Y.Z` checks a tag against it.
 2. Run the workflow by hand on `master` (the dry run above) and wait for the macOS, Windows and Linux jobs to pass.
+   If GitHub cannot allocate an Apple silicon runner, use
+   `gh workflow run Release --ref master -f intel_runner=true`. This builds and signs the same
+   universal app. Intel runners can only execute the Intel slice, so on an Apple silicon Mac
+   mount the resulting DMG and run
+   `arch -arm64 "/Volumes/IsolateScope X.Y.Z/IsolateScope.app/Contents/MacOS/isolatescope" --version`
+   before publishing. Tag builds still use Apple silicon.
 3. Download the `macos`, `windows` and `linux` artifacts from the run and check them:
 
    ```

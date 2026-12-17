@@ -7,6 +7,11 @@ on:
   push:
     tags: ["v*"]
   workflow_dispatch:
+    inputs:
+      intel_runner:
+        description: Use an Intel Mac when Apple silicon runners are unavailable
+        type: boolean
+        default: false
 
 # Several runs for one ref queue instead of cancelling, so a tag build is never cancelled.
 concurrency:
@@ -45,7 +50,7 @@ jobs:
   macos:
     name: macOS (universal DMG)
     needs: version
-    runs-on: macos-latest
+    runs-on: ${{ inputs.intel_runner && 'macos-26-intel' || 'macos-latest' }}
     timeout-minutes: 60
     # The signing secrets live in this environment, which only master and v* tags may deploy to.
     environment: release
@@ -114,15 +119,18 @@ jobs:
             exit 1
           fi
 
-      - name: Smoke test the bundled binary (arm64 and x86_64 slices)
+      - name: Smoke test each architecture the runner can execute
         run: |
           bin=target/release/bundle/IsolateScope.app/Contents/MacOS/isolatescope
-          out=$("$bin" --version)
-          echo "arm64: $out"
-          [ "$out" = "isolatescope $VERSION" ] || { echo "::error::arm64 slice: expected 'isolatescope $VERSION', got '$out'"; exit 1; }
-          out=$(arch -x86_64 "$bin" --version)
-          echo "x86_64: $out"
-          [ "$out" = "isolatescope $VERSION" ] || { echo "::error::x86_64 slice: expected 'isolatescope $VERSION', got '$out'"; exit 1; }
+          archs=(x86_64)
+          if [ "$(uname -m)" = arm64 ]; then
+            archs+=(arm64)
+          fi
+          for cpu in "${archs[@]}"; do
+            out=$(arch "-$cpu" "$bin" --version)
+            echo "$cpu: $out"
+            [ "$out" = "isolatescope $VERSION" ] || { echo "::error::$cpu: expected 'isolatescope $VERSION', got '$out'"; exit 1; }
+          done
 
       - name: Build and sign the DMG
         env:
