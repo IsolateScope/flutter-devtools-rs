@@ -1,7 +1,7 @@
 name: Notarize signed IsolateScope 0.1.0
 on: workflow_dispatch
 permissions:
-  contents: read
+  contents: write # GitHub restricts draft assets to release editors.
 jobs:
   notarize:
     if: github.ref == 'refs/heads/master'
