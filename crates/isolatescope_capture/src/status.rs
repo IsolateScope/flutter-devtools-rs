@@ -23,3 +23,10 @@ pub enum ConnStatus {
         details: String,
     },
 }
+
+impl ConnStatus {
+    /// A Logcat transport supports recording, but cannot serve VM RPCs.
+    pub fn vm_connected(&self) -> bool {
+        matches!(self, Self::Connected { app, .. } if app.mode != isolatescope_store::run::Mode::Logcat)
+    }
+}

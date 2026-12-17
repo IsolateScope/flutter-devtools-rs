@@ -64,6 +64,12 @@ pub enum PlatformState {
     Watching {
         devices: usize,
     },
+    /// Authorized ADB transports, including wireless devices without a Flutter VM.
+    Android {
+        devices: Vec<android::AndroidDevice>,
+        unauthorized: bool,
+        offline: bool,
+    },
     Unavailable(String),
 }
 

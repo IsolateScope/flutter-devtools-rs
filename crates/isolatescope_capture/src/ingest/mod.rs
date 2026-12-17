@@ -54,6 +54,8 @@ pub(crate) enum Ingest {
     /// The socket closed after the run started, on its own or by the app quitting.
     Closed,
     Log(LogInput),
+    /// Acknowledge each read before the next so busy devices cannot flood the session queue.
+    Logcat(Vec<LogInput>, oneshot::Sender<()>),
     Frame(FrameInput),
     FlutterVersion {
         run: RunId,

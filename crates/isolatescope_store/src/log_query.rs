@@ -32,7 +32,7 @@ impl LevelSet {
 pub struct SourceSet(u8);
 
 impl SourceSet {
-    pub const ALL: SourceSet = SourceSet(0b11111);
+    pub const ALL: SourceSet = SourceSet(0b111111);
 
     pub fn contains(self, s: LogSource) -> bool {
         self.0 & (1 << s.index()) != 0
@@ -429,6 +429,7 @@ mod tests {
         l.toggle(LogLevel::Debug);
         assert_eq!(l, LevelSet::ALL);
         assert!(SourceSet::ALL.contains(LogSource::Navigation));
+        assert!(SourceSet::ALL.contains(LogSource::Logcat));
     }
 
     #[test]

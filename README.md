@@ -30,6 +30,8 @@ and tested in CI.
 
 - **Logs** and **Network**: search and filter a million log lines or a hundred thousand requests
   while the app keeps running, with details for every record and body.
+- **[Android Logcat](#android-logcat)** streams device logs over USB or Wi-Fi without requiring
+  a running Flutter app.
 - **Performance**: frames with their build, raster and GC phases and a one-sentence reason for each
   slow frame; the CPU profile (bottom-up, top-down, flame chart); widget rebuild counts (turn on
   "Trace widget builds" in profile mode); and the raw timeline trace.
@@ -92,6 +94,29 @@ On a Mac, `scripts/bundle-macos.sh --install` builds `IsolateScope.app` with its
 `/Applications`. Quit IsolateScope before re-running it. Without options the script signs ad hoc, so that app runs on the
 machine that built it; the release builds use `--universal` and `--sign` (see
 [`docs/releasing.md`](docs/releasing.md)).
+
+## Android Logcat
+
+Install [Android SDK Platform-Tools](https://developer.android.com/tools/releases/platform-tools)
+and enable **Find apps opened on simulators and devices** in IsolateScope settings.
+
+- **USB** — Enable USB debugging in Developer options, connect a data cable and approve
+  this computer on the unlocked device.
+- **Wi-Fi** — On Android 11 or later, use the same Wi-Fi network as your computer. Enable
+  Wireless debugging in Developer options and [pair with Android Studio or ADB](https://developer.android.com/tools/adb#connect-to-a-device-over-wi-fi).
+  For the CLI, choose **Pair device with pairing code** and run `adb pair IP:PAIRING_PORT`.
+  Enter the code at the prompt. If the device doesn't appear, run `adb connect IP:DEBUG_PORT`
+  using the address on the main Wireless debugging screen. The ports can differ.
+
+Check that `adb devices -l` lists the device as `device`. In **Connect → Android Logcat**,
+choose **Stream logs** for the matching serial or network address. This replaces the current
+connection in that window. Logcat can include sensitive information from other apps.
+
+In **Logs**, filter by severity, select Android tags in **Logger**, or search for a message
+or a PID like `[1234]`. Times reflect receipt on the computer. Pause recording to skip incoming
+messages or disconnect to stop streaming. Reconnect from **Connect** after unplugging a device.
+Logs stay in memory until you start a new session or close the window. Capture stops at an
+estimated 128 MiB of Logcat data per session. Choose **New Session** to clear it.
 
 ## Command line
 

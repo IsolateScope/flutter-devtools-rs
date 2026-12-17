@@ -64,12 +64,13 @@ pub(super) const ALL_LEVELS: [LogLevel; 4] = [
     LogLevel::Warning,
     LogLevel::Error,
 ];
-pub(super) const ALL_SOURCES: [LogSource; 5] = [
+pub(super) const ALL_SOURCES: [LogSource; 6] = [
     LogSource::Log,
     LogSource::Stdout,
     LogSource::Stderr,
     LogSource::FlutterError,
     LogSource::Navigation,
+    LogSource::Logcat,
 ];
 
 /// What a filter job was computed for.

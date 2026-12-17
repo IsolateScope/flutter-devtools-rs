@@ -1,10 +1,11 @@
 //! The start page: connect to a running app from a live list, a pasted URL or a recent one.
 
 use crate::actions::{AppListConnect, AppListNext, AppListPrev};
-use crate::capture_host::CaptureHostFailure;
+use crate::capture_host::{CaptureHost, CaptureHostFailure};
 use crate::keymap::APP_LIST_CONTEXT;
 use crate::session_model::{SessionEvent, SessionModel};
 use crate::settings::{record_recent_url, settings, update_settings};
+use gpui_kit::component::button::Button;
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::component::spinner::Spinner;
 use gpui_kit::{
@@ -16,6 +17,7 @@ use gpui_kit::{
 use isolatescope_capture::{ConnStatus, Target};
 use isolatescope_ui::theme::TokensExt as _;
 use isolatescope_ui::tokens::{alpha, font, layout, motion, radius, row, space};
+use isolatescope_vm::devices::PlatformState;
 use isolatescope_vm::discovery::{AppSource, DiscoveredApp};
 use isolatescope_vm::service::Mode;
 use isolatescope_vm::uri::VmServiceUri;
@@ -39,10 +41,12 @@ const DEVICE_FOLDER: &str = "opened on device";
 enum Pending {
     App(String),
     Recent(String),
+    Logcat(String),
     Url,
 }
 
 pub struct StartPage {
+    android: PlatformState,
     apps: Arc<[DiscoveredApp]>,
     /// Whether discovery has published at least once.
     scanned: bool,
@@ -115,7 +119,17 @@ impl StartPage {
             })
             .ok();
         });
+        let android = if cx.has_global::<CaptureHost>() {
+            cx.global::<CaptureHost>()
+                .device_status()
+                .borrow()
+                .android
+                .clone()
+        } else {
+            PlatformState::Off
+        };
         let mut page = Self {
+            android,
             apps: list,
             scanned,
             scan_waited: false,
@@ -433,6 +447,95 @@ impl StartPage {
             .into_any_element()
     }
 
+    pub(super) fn set_android(&mut self, state: PlatformState, cx: &mut Context<Self>) {
+        if self.android != state {
+            self.android = state;
+            cx.notify();
+        }
+    }
+
+    fn logcat(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let muted = Hsla::from(cx.tokens().text_muted);
+        let mut section = div()
+            .flex()
+            .flex_col()
+            .gap(space::S4)
+            .child(section_label("Android Logcat", cx));
+        let hint = |text: &'static str| div().text_size(font::DENSE).text_color(muted).child(text);
+        match &self.android {
+            PlatformState::Off | PlatformState::Watching { .. } => return None,
+            PlatformState::Unavailable(reason) => {
+                section = section.child(hint(if reason == "adb not found" {
+                    "Install Android SDK Platform-Tools and restart IsolateScope to use Logcat."
+                } else {
+                    "ADB is unavailable. Check Platform-Tools and reconnect your device."
+                }));
+            }
+            PlatformState::Android {
+                devices,
+                unauthorized,
+                offline,
+            } => {
+                if *unauthorized {
+                    section = section.child(hint(
+                        "Unlock your device and allow USB debugging on this computer.",
+                    ));
+                }
+                if *offline {
+                    section = section.child(hint(
+                        "An Android device is offline. Reconnect it over USB or Wi-Fi.",
+                    ));
+                }
+                if devices.is_empty() && !unauthorized && !offline {
+                    section = section.child(hint("Connect a USB device with debugging enabled or pair over Wi-Fi using Wireless debugging in Android Studio."));
+                }
+                if !devices.is_empty() {
+                    section = section.child(hint("Stream device-wide logs, including other apps. No Flutter connection required."));
+                }
+                for (i, device) in devices.iter().cloned().enumerate() {
+                    let label = if device.model == device.serial {
+                        device.serial.clone()
+                    } else {
+                        format!("{} · {}", device.model, device.serial)
+                    };
+                    let spinning = self.show_spinner
+                        && self.pending == Some(Pending::Logcat(device.serial.clone()));
+                    let mut row = div().flex().items_center().gap(space::S8).child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .truncate()
+                            .text_size(font::BODY)
+                            .child(label),
+                    );
+                    if spinning {
+                        row = row.child(self.spinner(cx));
+                    }
+                    section = section.child(
+                        row.child(
+                            Button::new(SharedString::from(format!("start-logcat-{i}")))
+                                .label("Stream logs")
+                                .compact()
+                                .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                                    if !this.connect(
+                                        Target::Logcat(device.clone()),
+                                        Pending::Logcat(device.serial.clone()),
+                                        cx,
+                                    ) {
+                                        this.connect_error = Some(
+                                            "Not ready to connect yet. Try again in a moment.",
+                                        );
+                                        cx.notify();
+                                    }
+                                })),
+                        ),
+                    );
+                }
+            }
+        }
+        Some(section.into_any_element())
+    }
+
     fn url_field(&self, cx: &mut Context<Self>) -> AnyElement {
         let t = cx.tokens();
         let spinning = self.show_spinner && self.pending == Some(Pending::Url);
@@ -632,6 +735,7 @@ impl Render for StartPage {
             body.push(self.app_list(cx));
             body.push(section_label("Or paste a VM service URL", cx).into_any_element());
             body.push(self.url_field(cx));
+            body.extend(self.logcat(cx));
             body.extend(self.recent_urls(cx));
         }
         div()
@@ -705,6 +809,41 @@ mod tests {
         cx.run_until_parked();
         cx.simulate_keystrokes("enter");
         cx.run_until_parked();
+    }
+
+    #[gpui_kit::test]
+    fn logcat_selects_the_wireless_transport_without_a_flutter_app(cx: &mut TestAppContext) {
+        use isolatescope_vm::devices::{PlatformState, android::AndroidDevice};
+        let (shell, cx, fake, _tx) = open_start(cx, Some(vec![]));
+        let set = |cx: &mut VisualTestContext, serials: &[&str]| {
+            shell.update_in(cx, |s, _, cx| {
+                s.start_page().unwrap().update(cx, |p, cx| {
+                    p.set_android(
+                        PlatformState::Android {
+                            devices: serials
+                                .iter()
+                                .map(|s| AndroidDevice {
+                                    serial: s.to_string(),
+                                    model: "Pixel".into(),
+                                })
+                                .collect(),
+                            unauthorized: false,
+                            offline: false,
+                        },
+                        cx,
+                    )
+                });
+            });
+            cx.run_until_parked();
+        };
+        set(cx, &["usb-123", "192.0.2.1:38123"]);
+        assert!(fake.targets.borrow().is_empty());
+        click(cx, "start-logcat-1");
+        assert!(
+            matches!(&fake.targets.borrow()[0],Target::Logcat(d) if d.serial=="192.0.2.1:38123")
+        );
+        set(cx, &[]);
+        assert!(!exists(cx, "start-logcat-0"));
     }
 
     #[gpui_kit::test]

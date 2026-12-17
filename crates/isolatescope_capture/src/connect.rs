@@ -32,6 +32,8 @@ const STREAMS: [&str; 7] = [
     "GC",
 ];
 
+mod logcat;
+
 struct Fail {
     message: String,
     details: String,
@@ -49,6 +51,7 @@ impl Fail {
 /// The label shown while connecting; never contains the URL's token.
 pub(crate) fn label_of(target: &Target) -> String {
     match target {
+        Target::Logcat(d) => format!("Logcat · {}", d.model),
         Target::Uri(u) => u.redacted(),
         Target::Discovered(a) => a.name.clone(),
     }
@@ -182,6 +185,15 @@ async fn connect_and_ingest(
     free_app_memory: Arc<AtomicBool>,
 ) -> Result<String, Fail> {
     let (uri, preset) = match &target {
+        Target::Logcat(device) => {
+            let adb = isolatescope_vm::devices::DeviceWatchConfig::detect()
+                .adb
+                .ok_or_else(|| Fail {
+                    message: "ADB not found.".into(),
+                    details: "Install Android SDK Platform-Tools and restart IsolateScope.".into(),
+                })?;
+            return logcat::stream(&adb, device, conn, tx).await;
+        }
         Target::Uri(u) => (u.clone(), None),
         Target::Discovered(a) => {
             let u = VmServiceUri::parse(&a.vm_uri).map_err(|e| Fail {
