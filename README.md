@@ -115,6 +115,11 @@ connection in that window. Logcat can include sensitive information from other a
 In **Logs**, filter by severity, select Android tags in **Logger**, or search for a message
 or a PID like `[1234]`. Times reflect receipt on the computer. Pause recording to skip incoming
 messages or disconnect to stop streaming. Reconnect from **Connect** after unplugging a device.
+
+**Clear** hides earlier logs and returns to the live end of the stream. It keeps your search
+and filters and resets the shared time range. **Show earlier logs** restores the hidden rows.
+Neither action clears the device buffer or deletes session data.
+
 Logs stay in memory until you start a new session or close the window. Capture stops at an
 estimated 128 MiB of Logcat data per session. Choose **New Session** to clear it.
 

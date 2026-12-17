@@ -341,15 +341,26 @@ pub fn filter_logs_two_phase(
     cancel: &AtomicBool,
     on_first: impl FnOnce(Vec<u32>),
 ) -> Option<Vec<u32>> {
+    filter_logs_two_phase_from(snap, f, 0, cancel, on_first)
+}
+
+/// Like [`filter_logs_two_phase`], skipping earlier records in both phases.
+pub fn filter_logs_two_phase_from(
+    snap: &LogsSnapshot,
+    f: &LogFilter,
+    from_seq: usize,
+    cancel: &AtomicBool,
+    on_first: impl FnOnce(Vec<u32>),
+) -> Option<Vec<u32>> {
     let chunks: Vec<(usize, &LogChunk)> = snap.chunks_with_base().collect();
     let p = Prepared::new(snap, f);
     let split = chunks.len().saturating_sub(FIRST_PHASE_CHUNKS);
-    let first = scan(&chunks[split..], f, &p, 0, Some(cancel));
+    let first = scan(&chunks[split..], f, &p, from_seq, Some(cancel));
     if cancel.load(Ordering::Relaxed) {
         return None;
     }
     on_first(first.clone());
-    let mut all = scan(&chunks[..split], f, &p, 0, Some(cancel));
+    let mut all = scan(&chunks[..split], f, &p, from_seq, Some(cancel));
     if cancel.load(Ordering::Relaxed) {
         return None;
     }

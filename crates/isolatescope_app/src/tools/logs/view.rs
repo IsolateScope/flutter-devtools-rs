@@ -28,7 +28,7 @@ use gpui_kit::{
 };
 use isolatescope_store::Snapshot;
 use isolatescope_store::log_query::{
-    LogFilter, Matcher, compile_query, filter_logs, filter_logs_two_phase,
+    LogFilter, Matcher, compile_query, filter_logs, filter_logs_two_phase_from,
 };
 use isolatescope_store::logs::{LogLevel, LogRow, LogSource};
 use isolatescope_store::time::SessionTime;
@@ -120,6 +120,7 @@ fn compute(
     snap: &Arc<Snapshot>,
     filter: &LogFilter,
     key: Key,
+    from_seq: usize,
     prior: Option<(Applied, Arc<[u32]>)>,
     cancel: &AtomicBool,
     first: oneshot::Sender<(Vec<u32>, Arc<Snapshot>)>,
@@ -160,17 +161,17 @@ fn compute(
             replaced: false,
         });
     }
-    let counts = snap.logs.level_counts(filter.range);
+    let counts = snap.logs.level_counts_from(from_seq, filter.range);
     let filtered: Arc<[u32]> = if filter.text.is_some() {
         let mut first = Some(first);
-        filter_logs_two_phase(&snap.logs, filter, cancel, |rows| {
+        filter_logs_two_phase_from(&snap.logs, filter, from_seq, cancel, |rows| {
             if let Some(tx) = first.take() {
                 tx.send((rows, first_snap.clone())).ok();
             }
         })?
         .into()
     } else {
-        filter_logs(&snap.logs, filter, 0).into()
+        filter_logs(&snap.logs, filter, from_seq).into()
     };
     Some(JobResult {
         filtered,
@@ -183,6 +184,8 @@ fn compute(
 pub struct LogsView {
     session: Entity<SessionModel>,
     pub(super) filter: LogFilter,
+    /// Session and first visible sequence. The underlying recording stays intact.
+    cleared: Option<(u64, usize)>,
     version: u64,
     /// The snapshot `rows` refers to.
     pub(super) snap: Arc<Snapshot>,
@@ -257,6 +260,7 @@ impl LogsView {
         let mut this = Self {
             session,
             filter: LogFilter::default(),
+            cleared: None,
             version: 0,
             snap,
             rows: RowMap::new(Arc::from(Vec::new())),
@@ -356,18 +360,19 @@ impl LogsView {
                         key,
                         snap,
                         this.filter.clone(),
+                        this.first_visible(key.session),
                         prior,
                         this.cancel.clone(),
                         first_tx,
                     ))
                 });
-                let Ok(Some((key, snap, filter, prior, cancel, first_tx))) = next else {
+                let Ok(Some((key, snap, filter, from_seq, prior, cancel, first_tx))) = next else {
                     break;
                 };
                 let job_snap = snap.clone();
                 let result = cx
                     .background_spawn(async move {
-                        compute(&job_snap, &filter, key, prior, &cancel, first_tx)
+                        compute(&job_snap, &filter, key, from_seq, prior, &cancel, first_tx)
                     })
                     .await;
                 done = Some(key);
@@ -495,6 +500,32 @@ impl LogsView {
         self.cancel = Arc::new(AtomicBool::new(false));
         self.request(cx);
         cx.notify();
+    }
+
+    fn first_visible(&self, session: u64) -> usize {
+        self.cleared
+            .filter(|(id, _)| *id == session)
+            .map_or(0, |(_, n)| n)
+    }
+
+    pub(super) fn clear_logs(&mut self, cx: &mut Context<Self>) {
+        // Include records received while a filter job was still running.
+        let snap = self.session.read(cx).snapshot();
+        self.cleared = Some((snap.session, snap.logs.len()));
+        self.reset_for_replaced_store(cx);
+        self.rows.set_filtered(Arc::from([]));
+        self.counts = [0; 4];
+        self.details_open = false;
+        self.follow_latest(cx);
+        if self.filter.range.is_some() {
+            cx.emit(LogsEvent::ClearRange);
+        }
+        self.bump(cx);
+    }
+
+    fn show_earlier(&mut self, cx: &mut Context<Self>) {
+        self.cleared = None;
+        self.bump(cx);
     }
 
     // ---- filters ----
@@ -681,6 +712,10 @@ impl LogsView {
                 if self.selected_id() == Some(id) {
                     self.pending = None;
                     return;
+                }
+                // A timeline link or Back can explicitly target a hidden record.
+                if id.seq < self.first_visible(self.session.read(cx).snapshot().session) as u64 {
+                    self.show_earlier(cx);
                 }
                 self.pending = Some(id);
                 if self.settled() {
@@ -1427,7 +1462,21 @@ impl Render for LogsView {
                 .into_any_element();
         }
         let empty = self.applied.is_some() && self.rows.filtered().is_empty();
-        let body = if empty && self.search_pending() {
+        let snapshot = self.session.read(cx).snapshot();
+        let hidden = self.first_visible(snapshot.session);
+        let body = if hidden > 0 && hidden == snapshot.logs.len() {
+            div()
+                .id("logs-cleared")
+                .test_support()
+                .flex_1()
+                .flex()
+                .items_center()
+                .justify_center()
+                .text_size(font::BODY)
+                .text_color(Hsla::from(cx.tokens().text_muted))
+                .child("View cleared. New logs will appear here.")
+                .into_any_element()
+        } else if empty && self.search_pending() {
             self.searching_empty(cx)
         } else if empty {
             self.no_match(cx)
@@ -1445,6 +1494,22 @@ impl Render for LogsView {
             .flex()
             .flex_col()
             .child(self.toolbar.clone().cached(toolbar_style()))
+            .children((hidden > 0).then(|| {
+                div()
+                    .flex()
+                    .items_center()
+                    .px(space::S16)
+                    .py(space::S4)
+                    .child(
+                        gpui_kit::component::button::Button::new("logs-show-earlier")
+                            .label(format!(
+                                "Show earlier logs ({})",
+                                crate::shell::format_count(hidden as u64)
+                            ))
+                            .compact()
+                            .on_click(cx.listener(|this, _, _, cx| this.show_earlier(cx))),
+                    )
+            }))
             .child(
                 div()
                     .flex()
@@ -1654,6 +1719,82 @@ mod tests {
         click(cx, "log-more-5");
         cx.run_until_parked();
         assert_eq!(rows_on_screen(cx), before + 2);
+    }
+
+    #[gpui_kit::test]
+    fn clear_logs_keeps_stream_and_filters_and_can_restore(cx: &mut TestAppContext) {
+        let (shell, cx, h) = open_shell_fake(cx);
+        cx.simulate_resize(isolatescope_ui::tokens::layout::WINDOW_MIN);
+        let (mut w, run) = writer();
+        feed(&mut w, run, 0, 100);
+        h.status.send(connected("demo", true)).unwrap();
+        h.snaps.send(w.publish()).unwrap();
+        cx.run_until_parked();
+        let view = view_of(&shell, cx);
+        cx.simulate_keystrokes("j");
+        cx.run_until_parked();
+        assert!(view.read_with(cx, |v, _| v.selected().is_some()));
+        click(cx, "logs-clear");
+        cx.run_until_parked();
+        assert!(present(cx, "logs-cleared"));
+        view.read_with(cx, |v, _| {
+            assert_eq!(v.row_count(), 0);
+            assert_eq!(v.selected(), None);
+            assert!(!v.details_open());
+            assert_eq!(v.counts, [0; 4]);
+            assert_eq!(v.follow(), Follow::default());
+        });
+        feed(&mut w, run, 100, 110);
+        h.snaps.send(w.publish()).unwrap();
+        cx.run_until_parked();
+        assert_eq!(view.read_with(cx, |v, _| v.filtered_len()), 10);
+        click(cx, "logs-level-error");
+        cx.run_until_parked();
+        assert_eq!(view.read_with(cx, |v, _| v.filtered_len()), 1);
+        view.update_in(cx, |v, window, cx| {
+            v.set_search("line at", false, window, cx)
+        });
+        cx.run_until_parked();
+        assert_eq!(view.read_with(cx, |v, _| v.filtered_len()), 1);
+        click(cx, "logs-clear");
+        cx.run_until_parked();
+        feed(&mut w, run, 110, 120);
+        h.snaps.send(w.publish()).unwrap();
+        cx.run_until_parked();
+        view.read_with(cx, |v, _| {
+            assert_eq!(v.search_query(), "line at");
+            assert_eq!(v.rows.filtered().as_ref(), &[110]);
+            assert_eq!(v.counts, [0, 9, 0, 1]);
+        });
+        click(cx, "logs-show-earlier");
+        cx.run_until_parked();
+        // Records 30 and 80 are multiline errors that do not contain "line at".
+        view.read_with(cx, |v, _| {
+            assert_eq!(
+                v.rows.filtered().as_ref(),
+                &[0, 10, 20, 40, 50, 60, 70, 90, 100, 110]
+            );
+        });
+        assert!(!present(cx, "logs-show-earlier"));
+    }
+
+    #[gpui_kit::test]
+    fn clear_logs_does_not_hide_the_next_session(cx: &mut TestAppContext) {
+        let (shell, cx, h) = open_shell_fake(cx);
+        h.status.send(connected("demo", true)).unwrap();
+        h.snaps
+            .send(snapshot(|w, run| feed(w, run, 0, 40)))
+            .unwrap();
+        cx.run_until_parked();
+        click(cx, "logs-clear");
+        cx.run_until_parked();
+        h.snaps.send(snapshot(|w, run| feed(w, run, 0, 3))).unwrap();
+        cx.run_until_parked();
+        assert_eq!(
+            view_of(&shell, cx).read_with(cx, |v, _| v.filtered_len()),
+            3
+        );
+        assert!(!present(cx, "logs-show-earlier"));
     }
 
     #[gpui_kit::test]
@@ -2729,7 +2870,7 @@ mod tests {
                 generation: snap.generation,
                 version: 1,
             };
-            let r = compute(snap, &filter, key, prior, &cancel, tx).unwrap();
+            let r = compute(snap, &filter, key, 0, prior, &cancel, tx).unwrap();
             let (first, last) = fingerprint(snap).unwrap_or((SessionTime(0), SessionTime(0)));
             let applied = Applied {
                 key,
