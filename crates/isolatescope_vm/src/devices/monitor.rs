@@ -178,6 +178,16 @@ fn counters(text: &str, uid: u32) -> Option<(u64, u64)> {
 fn surface<'a>(text: &'a str, package: &str) -> Option<&'a str> {
     let prefix = format!("{package}/");
     text.lines()
+        // Android 17 --list wraps the actual layer name with hierarchy metadata.
+        .map(|line| {
+            let Some(state) = line.strip_prefix("RequestedLayerState{") else {
+                return line;
+            };
+            state.split_once(" parentId=").map_or_else(
+                || state.strip_suffix('}').unwrap_or(state),
+                |(name, _)| name,
+            )
+        })
         .filter(|line| {
             line.contains("SurfaceView")
                 && !line.contains("Background")
@@ -323,6 +333,13 @@ mod tests {
 
     #[test]
     fn surface_matches_exact_package_and_safe_layer_names() {
+        assert_eq!(
+            surface(
+                "RequestedLayerState{abc SurfaceView[com.app/Main](BLAST)#489 parentId=488 z=2}",
+                "com.app"
+            ),
+            Some("abc SurfaceView[com.app/Main](BLAST)#489")
+        );
         assert_eq!(
             surface(
                 "SurfaceView[other.com.app/Main]\nSurfaceView[com.app/Main]'\nBackground SurfaceView[com.app/Main]",
