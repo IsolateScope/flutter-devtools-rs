@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=TraceFlare
+Comment=A native profiler for Flutter apps
+Exec=traceflare
+Icon=traceflare
+Terminal=false
+Categories=Development;Debugger;

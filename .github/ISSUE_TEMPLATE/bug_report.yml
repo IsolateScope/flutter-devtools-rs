@@ -1,5 +1,5 @@
 name: Bug report
-description: Something in IsolateScope doesn't work as it should.
+description: Something in TraceFlare doesn't work as it should.
 labels: [bug]
 body:
   - type: textarea
@@ -15,7 +15,7 @@ body:
       label: Steps to reproduce
       placeholder: |
         1. Run the app with `flutter run --profile`
-        2. Connect IsolateScope and open Performance
+        2. Connect TraceFlare and open Performance
         3. ...
     validations:
       required: true
@@ -27,10 +27,10 @@ body:
     validations:
       required: true
   - type: input
-    id: isolatescope
+    id: traceflare
     attributes:
-      label: IsolateScope version or commit
-      description: The output of `isolatescope --version`, or the commit you built from.
+      label: TraceFlare version or commit
+      description: The output of `traceflare --version`, or the commit you built from.
     validations:
       required: true
   - type: input
@@ -47,5 +47,5 @@ body:
     id: logs
     attributes:
       label: Logs or screenshots
-      description: Run IsolateScope with `ISOLATESCOPE_LOG=debug` and paste what it prints around the problem.
+      description: Run TraceFlare with `TRACEFLARE_LOG=debug` and paste what it prints around the problem.
       render: text

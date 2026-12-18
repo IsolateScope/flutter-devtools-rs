@@ -8,7 +8,7 @@
 PRODUCT_NAME = jank_lab
 
 // The application's bundle identifier
-PRODUCT_BUNDLE_IDENTIFIER = io.github.isolatescope.jankLab
+PRODUCT_BUNDLE_IDENTIFIER = io.github.traceflaredev.jankLab
 
 // The copyright displayed in application information
-PRODUCT_COPYRIGHT = Copyright © 2026 io.github.isolatescope. All rights reserved.
+PRODUCT_COPYRIGHT = Copyright © 2026 io.github.traceflaredev. All rights reserved.

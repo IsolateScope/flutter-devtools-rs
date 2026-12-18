@@ -1,17 +1,17 @@
 # M2 verification results and review checklist
 
-Branch `m2-connect-logs-network`, verified on the commit that adds `isolatescope --connect` (`7c7c973`) plus the measurement examples. R1: Apple M3 Max, macOS, release build.
+Branch `m2-connect-logs-network`, verified on the commit that adds `traceflare --connect` (`7c7c973`) plus the measurement examples. R1: Apple M3 Max, macOS, release build.
 
 Legend: met, missed, not measured (and why).
 
 ## Summary and status
 
-M2 is built: the `isolatescope_store`, `isolatescope_vm` and `isolatescope_capture` crates, the start page with discovery and URL connect, connection status, the session strip with a shared time range, the Logs and Network tools, the rebuilt palette, `isolatescope bench-ui`, and the live test against `jank_lab`. All automated checks are green. The live attach, the stress budget tests and the overhead on the profiled app meet their budgets.
+M2 is built: the `traceflare_store`, `traceflare_vm` and `traceflare_capture` crates, the start page with discovery and URL connect, connection status, the session strip with a shared time range, the Logs and Network tools, the rebuilt palette, `traceflare bench-ui`, and the live test against `jank_lab`. All automated checks are green. The live attach, the stress budget tests and the overhead on the profiled app meet their budgets.
 
 Two kinds of measurement could **not** be taken in this verification run, because the Mac's screen was locked for the whole session (`CGSSessionScreenIsLocked = true`, checked at the start and again at the end). A locked session presents no frames to a GPUI window:
 
-- **`isolatescope bench-ui`**: every scenario times out with no frames (`{"scenario":"logs-scroll","error":"timed out","pass":false}` after 120 s). No draw p99, frame p99 or latency numbers were produced here.
-- **Idle memory and CPU of the real window while connected**: `isolatescope --connect` opens its window, but the capture host is installed from a next-frame callback, which never fires without frames, so it never connected (no TCP connection to the VM was open). The numbers below for idle use are for the capture alone, without a window.
+- **`traceflare bench-ui`**: every scenario times out with no frames (`{"scenario":"logs-scroll","error":"timed out","pass":false}` after 120 s). No draw p99, frame p99 or latency numbers were produced here.
+- **Idle memory and CPU of the real window while connected**: `traceflare --connect` opens its window, but the capture host is installed from a next-frame callback, which never fires without frames, so it never connected (no TCP connection to the VM was open). The numbers below for idle use are for the capture alone, without a window.
 
 The author needs to re-run those two on an unlocked R1 (commands under "Pending verification"). The last bench-ui numbers I have are the ones the Task 21b implementer took on an unlocked, loaded machine; they are shown separately and marked as such.
 
@@ -24,7 +24,7 @@ Not-met budgets known from those earlier runs: Logs search and tool switch draw 
 | `cargo fmt --all --check` | pass |
 | `cargo clippy --workspace --all-targets -- -D warnings` | pass, no warnings |
 | `cargo test --workspace` | 478 passed, 0 failed, 7 ignored (including the live `jank_lab` test, which needs a running app) |
-| `cargo test --workspace --release -- budget --nocapture` | 12 passed (7 in `isolatescope_app`, 5 in `isolatescope_store`) |
+| `cargo test --workspace --release -- budget --nocapture` | 12 passed (7 in `traceflare_app`, 5 in `traceflare_store`) |
 | `cargo deny check licenses` | licenses ok |
 | `flutter analyze` (fixtures/jank_lab) | No issues found |
 | `flutter test` (fixtures/jank_lab) | 18 passed |
@@ -57,7 +57,7 @@ Load: `uptime` before each batch is recorded. The machine was shared and busy (C
 
 ### Idle memory and CPU, connected
 
-**Real window: not measured** (screen locked, see the summary). Two attempts: `isolatescope --connect` with the app on its home screen, 30 s wait, 30 samples 2 s apart. All 30 samples were 0.0 % CPU, with RSS 56,128 to 56,288 KB for the first 16 and 54,336 KB for the last 14 (about 54 to 56 MB), but it was not connected (no socket to the VM), so these numbers describe an idle, unconnected window and do not count.
+**Real window: not measured** (screen locked, see the summary). Two attempts: `traceflare --connect` with the app on its home screen, 30 s wait, 30 samples 2 s apart. All 30 samples were 0.0 % CPU, with RSS 56,128 to 56,288 KB for the first 16 and 54,336 KB for the last 14 (about 54 to 56 MB), but it was not connected (no socket to the VM), so these numbers describe an idle, unconnected window and do not count.
 
 **Capture alone, no window (a lower bound, not the budget measurement).** `attach_hold` example (the real `Capture` connected to `jank_lab` in debug mode on its home screen), 30 s warm-up, then 30 samples 2 s apart, 1-minute load 7.11 before and 4.88 after. The sampled PID was the built `attach_hold` binary itself (started directly, not through `cargo run`):
 
@@ -68,7 +68,7 @@ The window adds its own cost (about 55 MB unconnected, from the idle runs above,
 
 ### Overhead on the profiled app (<= 2 % added to frame build time)
 
-`jank_lab` in profile mode on the Jank screen (`--profile --dart-define=SCENARIO=jank`; its `HeavyBuildPanel` burns 24 ms in `build` on each animation frame). `frame_build_sampler` collects 600 `Flutter.Frame` `build` values from a second VM client subscribed to the `Extension` stream only, counting only frames that started after it subscribed (the VM replays older events on subscribe; the first version of the sampler counted those and gave four identical runs, so it was fixed). "Attached" means the real `Capture` (the same code IsolateScope uses) is connected as a third client; the window was not involved because it could not connect (locked screen), and the app only sees the capture's connection. Order: bare, attached, bare, attached. 1-minute load 8.16 before the first pair and 7.82 before the second.
+`jank_lab` in profile mode on the Jank screen (`--profile --dart-define=SCENARIO=jank`; its `HeavyBuildPanel` burns 24 ms in `build` on each animation frame). `frame_build_sampler` collects 600 `Flutter.Frame` `build` values from a second VM client subscribed to the `Extension` stream only, counting only frames that started after it subscribed (the VM replays older events on subscribe; the first version of the sampler counted those and gave four identical runs, so it was fixed). "Attached" means the real `Capture` (the same code TraceFlare uses) is connected as a third client; the window was not involved because it could not connect (locked screen), and the app only sees the capture's connection. Order: bare, attached, bare, attached. 1-minute load 8.16 before the first pair and 7.82 before the second.
 
 | Run | Median build (us) | Mean (us) | p90 (us) | Frames per second observed |
 |---|---|---|---|---|
@@ -79,7 +79,7 @@ The window adds its own cost (about 55 MB unconnected, from the idle runs above,
 
 Mean of medians: bare 24,634 us, attached 24,757 us. Difference +123 us, **+0.5 %**. The two bare runs differ from each other by 273 us (1.1 %), so the difference is inside the noise. Budget <= 2 %: **met** (for the capture; a window cannot change what the app sees). Only this one app and screen were tried; an app with many requests per second was not.
 
-### `isolatescope bench-ui`: not measured here
+### `traceflare bench-ui`: not measured here
 
 Required: every scenario 3 times, medians against budgets. **Not run**, because the screen was locked (see the summary). The table shows what the Task 21b implementer recorded on this branch on an unlocked but loaded machine (load 5 to 70 because of an ffmpeg job), draw p99 medians. These are not part of this verification.
 
@@ -96,8 +96,8 @@ The scroll interval budget is `max(plan budget, refresh period) + 0.5 ms` (rulin
 
 ## Calls made and their outcomes
 
-1. **A new crate, `isolatescope_capture`** (not in the spec). Kept. It holds the connection lifecycle and ingest, and made headless integration tests possible: the live `jank_lab` test and the replay tests need no window.
-2. **Stress datasets generated in code** (`isolatescope_store::synth`, fixed seed). Kept. 1M log lines and 100k requests are produced in a few seconds; real `jank_lab` recordings are committed.
+1. **A new crate, `traceflare_capture`** (not in the spec). Kept. It holds the connection lifecycle and ingest, and made headless integration tests possible: the live `jank_lab` test and the replay tests need no window.
+2. **Stress datasets generated in code** (`traceflare_store::synth`, fixed seed). Kept. 1M log lines and 100k requests are produced in a few seconds; real `jank_lab` recordings are committed.
 3. **Session time axis is the host clock**, with a per-run calibration at connect. Kept; the calibration is unit-tested by hand-checked numbers, and a hot restart in the live test stays in one run.
 4. **Discovery polls the DTD registry folder once a second**, one DTD connection per entry. Kept. Found `jank_lab` within 5 s in the live test. Only read from source on Windows and Linux.
 5. **Bodies over 4 MiB are not copied automatically; "Load full body" fetches them.** Kept, with changes: a request is not fetched when either side's known length is over 4 MiB (one fetch returns both bodies, so each over-limit side is marked too large, and a known in-limit side is offered through "Load full body"). Bodies of unknown length are still auto-fetched with a 10 s bound (R11), but the reply is decoded from text under a 4 MiB cap and anything longer is marked too large with its real length. "Load full body" is disabled for bodies known to be over 64 MiB, the most one 256 MiB frame can carry as the VM's integer array (four characters a byte).
@@ -129,7 +129,7 @@ The scroll interval budget is `max(plan budget, refresh period) + 0.5 ms` (rulin
 - R17: keystroke latency budgets are judged in frames after the keystroke's frame.
 - R18: the logs-search scenario types the next character after 5 frames or once the previous full result is drawn.
 - R19: an added draw-time pass (Task 21b) because bench-ui showed misses against the 4 ms draw budget; it cached static chrome and fixed benchmark artefacts.
-- R20: `isolatescope --connect <vm-service-url>` was added so a connected window can be started without clicks. A bad URL exits 2 with the parse message. It connects once the first window's capture is attached, which needs the window to draw frames (the capture host installs from a next-frame callback), so a locked or occluded session does not connect until frames resume. It does not save the URL in recent URLs.
+- R20: `traceflare --connect <vm-service-url>` was added so a connected window can be started without clicks. A bad URL exits 2 with the parse message. It connects once the first window's capture is attached, which needs the window to draw frames (the capture host installs from a next-frame callback), so a locked or occluded session does not connect until frames resume. It does not save the URL in recent URLs.
 
 ## Open decisions for the author
 
@@ -138,9 +138,9 @@ The scroll interval budget is `max(plan budget, refresh period) + 0.5 ms` (rulin
 3. **Recent URLs keep the VM token in `settings.json`.** The token is needed to reconnect. Decide whether to store it, or only the host and port and ask again.
 4. **Bodies of unknown length are auto-fetched with a 10 s bound (R11).** An app that serves huge chunked bodies makes the VM send a JSON frame about 3.6 times the body size per request before the bound applies. The reply is no longer built into a JSON tree, and a body over 4 MiB is dropped while it is decoded, but the frame still crosses the socket and is held as text (up to the 256 MiB frame limit). Skipping unknown-length bodies would leave most real responses empty.
 7. **New session (⌘N) discards the stored session with no confirmation or undo, and fires inside text inputs.** A product decision: ask first, offer undo, or only fire outside inputs. Navigation history, range and selection now reset with it.
-8. **`isolatescope bench-ui` uses a fixed snapshot.** It cannot see the cost of the capture publishing a new snapshot while the window draws (about 60 Hz while capturing), so its draw and scroll numbers are for a quiet session. Decide whether a live-publishing scenario is needed.
+8. **`traceflare bench-ui` uses a fixed snapshot.** It cannot see the cost of the capture publishing a new snapshot while the window draws (about 60 Hz while capturing), so its draw and scroll numbers are for a quiet session. Decide whether a live-publishing scenario is needed.
 5. **Windows and Linux discovery and paths** (registry directory, process-alive checks, ctrl shortcuts) are only read from source; none of it has been compiled or run there.
-6. **`isolatescope --connect` skips recent URLs.** Choose whether a command-line connect should be remembered like a pasted one (it would also write the token).
+6. **`traceflare --connect` skips recent URLs.** Choose whether a command-line connect should be remembered like a pasted one (it would also write the token).
 
 ## Author review checklist
 
@@ -148,19 +148,19 @@ Save screenshots next to this file as `m2-<os>-<theme>-<view>.png`.
 
 - [ ] Visual review in light and dark, on macOS, Windows and Linux: the start page (empty, apps found, connecting, failed), title-bar states, the disconnected banner, the strip with a range selected, Logs (list, expanded record, search with highlights, details pane, a Flutter error) and Network (each tab; details for a JSON, an image, a binary, a truncated and a too-large body).
 - [ ] Keyboard-only pass: cmd-1 to cmd-7, cmd-F, cmd-shift-F, j/k/arrows, left/right, space, enter, escape (selection, then range), cmd-R, cmd-N, cmd-shift-N, palette.
-- [ ] Discovery on Windows and Linux: confirm the registry directory contains the app's DTD entry (fact P1) and IsolateScope lists it within a couple of seconds.
+- [ ] Discovery on Windows and Linux: confirm the registry directory contains the app's DTD entry (fact P1) and TraceFlare lists it within a couple of seconds.
 - [ ] A hot restart and a full restart of a real app (not `jank_lab`): the run ends or continues as expected, data stays, the banner and status are correct, and bodies pending at the time become "unavailable".
-- [ ] Draw time and scroll on R1 with `isolatescope bench-ui` (see below), and frame p99 on R2 and R3.
+- [ ] Draw time and scroll on R1 with `traceflare bench-ui` (see below), and frame p99 on R2 and R3.
 - [ ] Idle memory and CPU of the connected window (see below).
 - [ ] A pasted URL in each form: with spaces, no trailing slash, `ws://.../ws`, a DevTools URL with `?uri=`, `https`, garbage, a closed port, a web server that is not a VM service.
 
 ## Pending verification
 
 - **bench-ui, all six scenarios, 3 runs each, on an unlocked R1:**
-  `cargo build --release -p isolatescope_app` then `./target/release/isolatescope bench-ui <logs-scroll|logs-search|net-scroll|net-filter|tool-switch|strip-drag>`. Record medians and `uptime`.
-- **Idle memory and CPU of the connected window, on an unlocked R1:** start `jank_lab` (`flutter run -d macos`), run `./target/release/isolatescope --connect <vm uri>`, check the title bar says Connected, wait 30 s, then `ps -o rss=,%cpu= -p <pid>` every 2 s for 60 s. Budgets: RSS <= 150 MB, every CPU sample <= 1 %.
+  `cargo build --release -p traceflare_app` then `./target/release/traceflare bench-ui <logs-scroll|logs-search|net-scroll|net-filter|tool-switch|strip-drag>`. Record medians and `uptime`.
+- **Idle memory and CPU of the connected window, on an unlocked R1:** start `jank_lab` (`flutter run -d macos`), run `./target/release/traceflare --connect <vm uri>`, check the title bar says Connected, wait 30 s, then `ps -o rss=,%cpu= -p <pid>` every 2 s for 60 s. Budgets: RSS <= 150 MB, every CPU sample <= 1 %.
 - **The UI part of attach to data on screen** (one frame after the snapshot), timed in a window.
-- **The first CI run** on macOS, Windows and Linux, including the live job and the release budget step (report-only on hosted runners; `ISOLATESCOPE_BUDGETS=strict` enforces it).
+- **The first CI run** on macOS, Windows and Linux, including the live job and the release budget step (report-only on hosted runners; `TRACEFLARE_BUDGETS=strict` enforces it).
 - **Windows and Linux** code paths read only from source (discovery, process checks, shortcuts, client-side frame).
 - **Profile-mode attach** was measured once (Task 22), not three times.
 
@@ -168,7 +168,7 @@ Save screenshots next to this file as `m2-<os>-<theme>-<view>.png`.
 
 Taken on R1 (Apple M3 Max, 120 Hz) on the M3 branch (`c145993`), whose Logs, Network and shell code is M2's plus the M3 changes. Raw runs and context are in `m3-review.md`, appendices B and E.
 
-**`isolatescope bench-ui`, M2's six scenarios, 3 runs each, screen unlocked, `uptime` load 11.4, 11.1, 9.2 before the three batches.** Medians of draw p99 (budget 4 ms), interval p99 (budget 8.833 ms at 120 Hz):
+**`traceflare bench-ui`, M2's six scenarios, 3 runs each, screen unlocked, `uptime` load 11.4, 11.1, 9.2 before the three batches.** Medians of draw p99 (budget 4 ms), interval p99 (budget 8.833 ms at 120 Hz):
 
 | Scenario | Draw p99 ms | Interval p99 ms | Verdict |
 |---|---|---|---|

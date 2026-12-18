@@ -1,0 +1,39 @@
+[package]
+name = "traceflare_app"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "traceflare"
+path = "src/main.rs"
+
+[dependencies]
+traceflare_ui = { path = "../traceflare_ui" }
+traceflare_store = { path = "../traceflare_store" }
+traceflare_analysis = { path = "../traceflare_analysis" }
+traceflare_capture = { path = "../traceflare_capture" }
+traceflare_vm = { path = "../traceflare_vm" }
+# `signal`: SIGTERM, SIGINT and SIGHUP stop the device watchers before exiting.
+tokio = { workspace = true, features = ["signal"] }
+gpui_kit.workspace = true
+anyhow.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+log = { workspace = true, features = ["std"] }
+dirs.workspace = true
+
+[dev-dependencies]
+gpui_kit = { workspace = true, features = ["test-support"] }
+tempfile.workspace = true
+criterion.workspace = true
+
+# Embeds the icon and version info in traceflare.exe; only exists on Windows hosts.
+[target.'cfg(windows)'.build-dependencies]
+winresource.workspace = true
+
+[[bench]]
+name = "palette_rank"
+harness = false

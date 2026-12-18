@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 
 /// Provokes a rebuild hotspot. `CartScreen` calls `setState` every 16 ms and
 /// its `build` returns the badge together with the whole product grid, so 64
-/// tiles rebuild on every tick. Expect it in the IsolateScope Performance tool's
+/// tiles rebuild on every tick. Expect it in the TraceFlare Performance tool's
 /// rebuild counts and the widget inspector.
 class CartScreen extends StatefulWidget {
   const CartScreen({super.key});

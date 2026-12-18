@@ -1,0 +1,29 @@
+[package]
+name = "traceflare_capture"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+traceflare_store = { path = "../traceflare_store" }
+traceflare_vm = { path = "../traceflare_vm" }
+traceflare_analysis = { path = "../traceflare_analysis" }
+tokio = { workspace = true }
+serde_json = { workspace = true }
+base64 = { workspace = true }
+log = { workspace = true }
+dirs = { workspace = true }
+
+[dev-dependencies]
+traceflare_vm = { path = "../traceflare_vm", features = ["testing"] }
+tempfile = { workspace = true }
+tokio = { workspace = true, features = ["test-util"] }
+regex = { workspace = true }
+url = { workspace = true }
+criterion = { workspace = true }
+
+[[bench]]
+name = "ingest"
+harness = false

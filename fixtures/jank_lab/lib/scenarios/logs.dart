@@ -8,7 +8,7 @@ import '../ext.dart';
 /// Provokes noisy logging: leveled `developer.log` records from two logger
 /// names, a burst of 1,000 `print` lines, a 30-line record, a reported
 /// Flutter error, and a widget that throws while building. Expect it in the
-/// IsolateScope Logging tool.
+/// TraceFlare Logging tool.
 class LogsScreen extends StatefulWidget {
   const LogsScreen({super.key});
 
