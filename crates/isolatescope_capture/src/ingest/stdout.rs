@@ -62,6 +62,7 @@ pub(crate) struct QuietLines {
     asm: LineAssembler,
     quiet: Duration,
     deadline: Option<Instant>,
+    flushed_partial: bool,
 }
 
 impl QuietLines {
@@ -70,10 +71,21 @@ impl QuietLines {
             asm: LineAssembler::new(),
             quiet,
             deadline: None,
+            flushed_partial: false,
         }
     }
 
     pub(crate) fn push(&mut self, bytes: &[u8], now: Instant) -> Vec<String> {
+        // A delayed terminator still belongs to the line released by the quiet
+        // timer. Consume only that terminator, preserving any actual blank lines.
+        let bytes = if !bytes.is_empty() && std::mem::take(&mut self.flushed_partial) {
+            bytes
+                .strip_prefix(b"\r\n")
+                .or_else(|| bytes.strip_prefix(b"\n"))
+                .unwrap_or(bytes)
+        } else {
+            bytes
+        };
         let lines = self.asm.push(bytes);
         self.deadline = self.asm.has_partial().then(|| now + self.quiet);
         lines
@@ -88,7 +100,9 @@ impl QuietLines {
         match self.deadline {
             Some(d) if now >= d => {
                 self.deadline = None;
-                self.asm.flush()
+                let line = self.asm.flush();
+                self.flushed_partial = line.is_some();
+                line
             }
             _ => None,
         }
@@ -122,6 +136,22 @@ mod tests {
         let s = "é\n".as_bytes();
         assert!(a.push(&s[..1]).is_empty());
         assert_eq!(a.push(&s[1..]), vec!["é"]);
+    }
+
+    #[test]
+    fn delayed_terminator_after_flush_does_not_insert_a_blank_line() {
+        let mut q = QuietLines::new(Duration::ZERO);
+        let now = Instant::now();
+        for ending in ["\n", "\r\n"] {
+            assert!(q.push(b"flutter: first", now).is_empty());
+            assert_eq!(q.flush_due(now).as_deref(), Some("first"));
+            assert!(q.push(b"", now).is_empty());
+            let next = format!("{ending}\nflutter: second\n");
+            assert_eq!(q.push(next.as_bytes(), now), ["", "second"]);
+        }
+        q.push(b"partial", now);
+        q.flush_due(now);
+        assert_eq!(q.push(b"next\n\n", now), ["next", ""]);
     }
 
     #[tokio::test(start_paused = true)]
