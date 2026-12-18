@@ -1,4 +1,5 @@
 //! The Android monitor lives on Connect, independently of any open Flutter recording.
+mod recording;
 use super::*;
 use gpui_kit::relative;
 use isolatescope_vm::devices::{
@@ -13,6 +14,8 @@ pub(super) struct Panel {
     app: Option<Process>,
     apps: Vec<Process>,
     samples: VecDeque<Sample>,
+    recording: recording::Recording,
+    export_status: Option<&'static str>,
     stopped: bool,
     message: Option<&'static str>,
     filter: Entity<InputState>,
@@ -38,6 +41,13 @@ impl Panel {
                     self.samples.pop_front();
                 }
                 self.samples.push_back(sample);
+                self.recording.push(sample);
+                if self.recording.rows.len() >= recording::LIMIT {
+                    self.task = None;
+                    self.stopped = true;
+                    self.message =
+                        Some("Recording limit reached. Export CSV before starting again.");
+                }
             }
             Update::Stopped(reason) => self.message = Some(reason),
         }
@@ -45,6 +55,61 @@ impl Panel {
 }
 
 impl StartPage {
+    pub(super) fn disconnect_monitor(&mut self, cx: &mut Context<Self>) {
+        if let Some(panel) = &mut self.monitor
+            && !panel.recording.rows.is_empty()
+        {
+            panel.task = None;
+            panel.update(Update::Stopped(
+                "Device disconnected. Export CSV to save your recording.",
+            ));
+            cx.notify();
+        } else {
+            self.close_monitor(cx);
+        }
+    }
+
+    fn export_monitor(&mut self, cx: &mut Context<Self>) {
+        let Some(panel) = &mut self.monitor else {
+            return;
+        };
+        let Some(app) = panel.app.clone() else { return };
+        let rows = panel.recording.rows.clone();
+        let identity = panel.filter.clone();
+        let folder = dirs::download_dir()
+            .or_else(dirs::home_dir)
+            .unwrap_or_default();
+        let dialog = cx.prompt_for_new_path(&folder, Some("isolatescope-monitor.csv"));
+        cx.spawn(async move |this, cx| {
+            let status = match dialog.await {
+                Ok(Ok(Some(path))) => {
+                    let result = cx
+                        .background_spawn(async move {
+                            std::fs::write(path, recording::csv(&app, &rows))
+                        })
+                        .await;
+                    if result.is_ok() {
+                        "CSV snapshot saved."
+                    } else {
+                        "Could not save CSV. Choose a writable folder."
+                    }
+                }
+                Ok(Ok(None)) => return,
+                _ => "Could not open the save dialog.",
+            };
+            let _ = this.update(cx, |page, cx| {
+                if let Some(panel) = &mut page.monitor
+                    && panel.filter == identity
+                    && panel.app.is_some()
+                {
+                    panel.export_status = Some(status);
+                    cx.notify();
+                }
+            });
+        })
+        .detach();
+    }
+
     pub(crate) fn close_monitor(&mut self, cx: &mut Context<Self>) {
         if self.monitor.take().is_some() {
             cx.notify();
@@ -69,6 +134,8 @@ impl StartPage {
             app: None,
             apps: Vec::new(),
             samples: VecDeque::new(),
+            recording: recording::Recording::default(),
+            export_status: None,
             stopped: false,
             message: None,
             filter,
@@ -87,6 +154,8 @@ impl StartPage {
         panel.app = app.clone();
         panel.apps.clear();
         panel.samples.clear();
+        panel.recording = recording::Recording::default();
+        panel.export_status = None;
         panel.message = Some(if app.is_some() {
             "Collecting the first sample…"
         } else {
@@ -171,6 +240,14 @@ impl StartPage {
                         .compact()
                         .on_click(cx.listener(|this, _, _, cx| this.monitor_app(None, cx))),
                 );
+            if !panel.recording.rows.is_empty() {
+                controls = controls.child(
+                    Button::new("monitor-export")
+                        .label("Export CSV")
+                        .compact()
+                        .on_click(cx.listener(|this, _, _, cx| this.export_monitor(cx))),
+                );
+            }
             if !panel.stopped {
                 controls = controls.child(
                     Button::new("monitor-stop")
@@ -201,6 +278,26 @@ impl StartPage {
             if let Some(message) = panel.message {
                 body.push(hint(message).into_any_element());
             }
+            if let Some(status) = panel.export_status {
+                body.push(hint(status).into_any_element());
+            }
+            if !panel.recording.rows.is_empty() {
+                let state = if panel.stopped {
+                    "Stopped"
+                } else {
+                    "Recording"
+                };
+                body.push(
+                    div()
+                        .text_size(font::DENSE)
+                        .child(format!("{state}  ·  {}", panel.recording.summary()))
+                        .into_any_element(),
+                );
+                if let Some(gain) = panel.recording.growth() {
+                    body.push(div().text_size(font::DENSE).text_color(Hsla::from(t.warning))
+                        .child(format!("Sustained memory growth · +{gain:.0} MiB across the last minute. Check whether RSS settles when idle.")).into_any_element());
+                }
+            }
             let chart = |name, unit, color, metric: fn(&Sample) -> Option<f64>| {
                 chart(name, unit, color, &panel.samples, metric, &t)
             };
@@ -228,8 +325,8 @@ impl StartPage {
                     }))
                     .into_any_element(),
             );
-            body.push(hint("Last 60 samples · about 2 seconds apart. Each chart scales to its own peak. A dash means waiting or unavailable.").into_any_element());
-            body.push(hint("CPU can exceed 100% across cores. FPS measures a SurfaceView or app window. Network totals include processes sharing this UID. Leaving Connect stops monitoring.").into_any_element());
+            body.push(hint("Charts show the last 60 samples. Export CSV saves the full session. Export before leaving or restarting.").into_any_element());
+            body.push(hint("CPU can exceed 100% across cores. Totals cover observed UID traffic. Jank and drops are estimates from frame gaps. A dash means waiting or unavailable.").into_any_element());
         } else {
             body.push(
                 hint("Choose a running process. Release builds work without a Dart VM connection.")
@@ -416,12 +513,26 @@ mod tests {
                     ..Default::default()
                 }));
             }
+            assert_eq!(panel.recording.rows.len(), 65);
             assert_eq!(panel.samples.len(), HISTORY);
             assert_eq!(panel.samples.front().unwrap().cpu, Some(5.));
             cx.notify();
         });
         click(cx, "monitor-stop");
         assert!(exists(cx, "monitor-restart"));
+        assert!(exists(cx, "monitor-export"));
+        page.update(cx, |p, cx| {
+            p.set_android(PlatformState::Off, cx);
+            assert_eq!(p.monitor.as_ref().unwrap().recording.rows.len(), 65);
+            p.set_android(
+                PlatformState::Android {
+                    devices: vec![p.monitor.as_ref().unwrap().device.clone()],
+                    unauthorized: false,
+                    offline: false,
+                },
+                cx,
+            );
+        });
         click(cx, "monitor-restart");
         page.update(cx, |p, _| {
             assert!(p.monitor.as_ref().unwrap().samples.is_empty())

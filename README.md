@@ -134,15 +134,30 @@ This works without root, app changes or a Dart VM service. It does not monitor i
 
 - CPU uses 100% per core. Resident memory (RSS) includes native and shared pages, so it
   differs from the Dart heap.
-- FPS estimates presentations from Android timestamps for a matching SurfaceView or, if none is found, the app window.
-  Keep the app visible. This does not measure Flutter build and raster times.
-- Received and sent rates include all processes sharing the Android UID. No URLs, headers
+- FPS measures presentations on a matching SurfaceView or, if none is found, the app
+  window. Keep the app visible. This does not measure Flutter build and raster times.
+- Jank counts intervals at least 1.5 times the median frame interval in each sample.
+  Estimated dropped frames count the extra intervals rounded to the nearest frame.
+  Both need at least eight new intervals between 2 ms and 250 ms. Longer pauses are
+  excluded. Changes in animation speed can affect these estimates and Android may
+  discard older timestamps between samples.
+- The memory warning compares four consecutive 15-second RSS averages. Each must rise
+  by more than 1 MiB, with overall growth of at least 32 MiB and 10%. Check whether
+  memory settles after activity stops. Growth alone cannot establish a leak.
+- Received and sent rates and totals cover all processes sharing the Android UID.
+  Totals sum observed byte changes and skip gaps and counter resets. No URLs, headers
   or request bodies are collected.
 
-Charts retain 60 samples, normally about two seconds apart. A dash means a reading is
-pending or unavailable on that device. **Stop** freezes the charts. **Start again** resets
-them. If the app restarts, use **Change app** to select its new PID. Leaving Connect or
-disconnecting the device ends monitoring.
+Recording starts automatically. Charts show the last 60 samples about two seconds apart.
+A dash means a reading is pending or unavailable. **Stop** or a disconnected device
+freezes the recording. Recording also stops at 43,200 samples (about 24 hours).
+
+Choose **Export CSV** during recording or after stopping to save a snapshot of the
+whole session. Export before leaving Connect, changing apps or starting again, as those
+actions discard the recording. For build comparisons, save each run under a different
+filename and compare the same period using `elapsed_ms`. Rows include the process name,
+PID, UID, CPU, RSS, FPS, throughput, byte changes and frame estimates. Blank fields
+indicate unavailable readings. Device serials and logs are omitted.
 
 ## Command line
 

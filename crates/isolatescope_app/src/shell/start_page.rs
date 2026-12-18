@@ -455,7 +455,7 @@ impl StartPage {
         if self.monitor.as_ref().is_some_and(|panel| {
             !matches!(&state, PlatformState::Android { devices, .. } if devices.contains(&panel.device))
         }) {
-            self.close_monitor(cx);
+            self.disconnect_monitor(cx);
         }
         if self.android != state {
             self.android = state;

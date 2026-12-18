@@ -21,6 +21,11 @@ pub struct Process {
 
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Sample {
+    pub elapsed_ms: u64,
+    pub rx_bytes: Option<u64>,
+    pub tx_bytes: Option<u64>,
+    pub jank: Option<u64>,
+    pub missed: Option<u64>,
     pub cpu: Option<f64>,
     pub rss_mib: Option<f64>,
     pub fps: Option<f64>,
@@ -111,8 +116,23 @@ impl Adb {
             .filter_map(process)
             .find(|(p, _)| p == app)
             .ok_or("The process stopped. Choose a running app to continue.")?;
+        let (rx_bytes, tx_bytes) = match (previous.traffic, traffic) {
+            (Some((then, a, b)), Some((now, x, y))) if now > then => {
+                (x.checked_sub(a), y.checked_sub(b))
+            }
+            _ => (None, None),
+        };
         let (rx_kib_s, tx_kib_s) = previous.traffic(traffic);
+        let pacing = previous.frame.as_ref().and_then(|(_, old, last)| {
+            let (layer, times) = frames.as_ref()?;
+            (layer == old).then(|| pacing(times, *last)).flatten()
+        });
         Ok(Sample {
+            elapsed_ms: 0,
+            rx_bytes,
+            tx_bytes,
+            jank: pacing.map(|p| p.0),
+            missed: pacing.map(|p| p.1),
             cpu: top.as_deref().and_then(|s| cpu_percent(s, pid)),
             rss_mib: rss.map(|kb| kb as f64 / 1024.),
             fps: previous.fps(frames, Instant::now()),
@@ -201,6 +221,33 @@ fn surface<'a>(text: &'a str, package: &str) -> Option<&'a str> {
         .max_by_key(|line| (!line.starts_with(&window), line.contains("BLAST")))
 }
 
+// Infer the active cadence from new presentations so a steady 30 FPS app
+// on a 120 Hz panel does not appear to drop three frames per presentation.
+fn pacing(times: &[u64], last: u64) -> Option<(u64, u64)> {
+    let start = times.partition_point(|&t| t <= last).saturating_sub(1);
+    let mut gaps: Vec<_> = times[start..]
+        .windows(2)
+        .filter(|w| w[0] >= last)
+        .map(|w| w[1] - w[0])
+        .filter(|&gap| (2_000_000..250_000_000).contains(&gap))
+        .collect();
+    if gaps.len() < 8 {
+        return None;
+    }
+    let mid = gaps.len() / 2;
+    let cadence = *gaps.select_nth_unstable(mid).1;
+    let mut jank = 0;
+    let mut missed = 0;
+    for gap in gaps {
+        let slots = (gap + cadence / 2) / cadence;
+        if slots > 1 {
+            jank += 1;
+            missed += slots - 1;
+        }
+    }
+    Some((jank, missed))
+}
+
 #[derive(Default)]
 struct Previous {
     traffic: Option<(Instant, u64, u64)>,
@@ -276,12 +323,14 @@ async fn run(adb: &Adb, app: Option<Process>, tx: &mpsc::Sender<Update>) {
         return;
     };
     let mut previous = Previous::default();
+    let started = Instant::now();
     let mut tick = tokio::time::interval(PERIOD);
     tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
     loop {
         tick.tick().await;
         match adb.sample(&app, &mut previous).await {
-            Ok(sample) => {
+            Ok(mut sample) => {
+                sample.elapsed_ms = started.elapsed().as_millis() as u64;
                 if tx.send(Update::Reading(sample)).await.is_err() {
                     break;
                 }
@@ -312,6 +361,17 @@ mod tests {
         assert_eq!(rss, Some(10240));
         assert_eq!(cpu_percent("PID %CPU\n42 9.0\n43 23", 42), None);
         assert_eq!(cpu_percent("42 9.0\n42 159.5%", 42), Some(159.5));
+    }
+
+    #[test]
+    fn cadence_excludes_idle_time_and_already_counted_frames() {
+        let mut times: Vec<_> = (1..=11).map(|n| n * 33_333_333).collect();
+        assert_eq!(pacing(&times, times[0]), Some((0, 0)));
+        times.push(times[10] + 100_000_000);
+        times.push(times[11] + 500_000_000);
+        assert_eq!(pacing(&times, times[0]), Some((1, 2)));
+        assert_eq!(pacing(&times, times[11]), None);
+        assert_eq!(pacing(&times, 0), Some((1, 2)));
     }
 
     #[test]
