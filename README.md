@@ -31,7 +31,7 @@ and tested in CI.
 - **Logs** and **Network**: search and filter a million log lines or a hundred thousand requests
   while the app keeps running, with details for every record and body.
 - **[Android Device Monitor](#android-device-monitor)** charts CPU, resident memory,
-  SurfaceView FPS and network throughput for running Android apps, including release builds.
+  presented FPS and network throughput for running Android apps, including release builds.
 - **[Android Logcat](#android-logcat)** streams device logs over USB or Wi-Fi without requiring
   a running Flutter app.
 - **Performance**: frames with their build, raster and GC phases and a one-sentence reason for each
@@ -134,7 +134,7 @@ This works without root, app changes or a Dart VM service. It does not monitor i
 
 - CPU uses 100% per core. Resident memory (RSS) includes native and shared pages, so it
   differs from the Dart heap.
-- FPS estimates presentations for a matching SurfaceView when Android exposes timestamps.
+- FPS estimates presentations from Android timestamps for a matching SurfaceView or, if none is found, the app window.
   Keep the app visible. This does not measure Flutter build and raster times.
 - Received and sent rates include all processes sharing the Android UID. No URLs, headers
   or request bodies are collected.

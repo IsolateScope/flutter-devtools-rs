@@ -210,7 +210,7 @@ impl StartPage {
                     .gap(space::S12)
                     .child(chart("CPU · one core", "%", t.accent, |s| s.cpu))
                     .child(chart("Resident memory", " MiB", t.success, |s| s.rss_mib))
-                    .child(chart("SurfaceView", " FPS", t.warning, |s| s.fps))
+                    .child(chart("Presented frames", " FPS", t.warning, |s| s.fps))
                     .into_any_element(),
             );
             body.push(
@@ -229,7 +229,7 @@ impl StartPage {
                     .into_any_element(),
             );
             body.push(hint("Last 60 samples · about 2 seconds apart. Each chart scales to its own peak. A dash means waiting or unavailable.").into_any_element());
-            body.push(hint("CPU can exceed 100% across cores. FPS covers a visible SurfaceView. Network totals include processes sharing this UID. Leaving Connect stops monitoring.").into_any_element());
+            body.push(hint("CPU can exceed 100% across cores. FPS measures a SurfaceView or app window. Network totals include processes sharing this UID. Leaving Connect stops monitoring.").into_any_element());
         } else {
             body.push(
                 hint("Choose a running process. Release builds work without a Dart VM connection.")

@@ -61,7 +61,7 @@ impl Adb {
         Ok(apps)
     }
 
-    // Use the actual SurfaceView presentation timestamps. Android's gfxinfo counts
+    // Prefer SurfaceView presentation timestamps over the host window. Android's gfxinfo counts
     // UI toolkit draws, which can be unrelated to the Flutter surface.
     async fn frames(&self, app: &Process) -> Option<(String, Vec<u64>)> {
         if app.name.contains(':') {
@@ -177,6 +177,7 @@ fn counters(text: &str, uid: u32) -> Option<(u64, u64)> {
 
 fn surface<'a>(text: &'a str, package: &str) -> Option<&'a str> {
     let prefix = format!("{package}/");
+    let window = format!("VRI-{prefix}");
     text.lines()
         // Android 17 --list wraps the actual layer name with hierarchy metadata.
         .map(|line| {
@@ -189,14 +190,15 @@ fn surface<'a>(text: &'a str, package: &str) -> Option<&'a str> {
             )
         })
         .filter(|line| {
-            line.contains("SurfaceView")
-                && !line.contains("Background")
-                && !line.contains(['\'', '\r', '\0'])
-                && line
-                    .split_once(&prefix)
-                    .is_some_and(|(left, _)| left.ends_with(['[', ' ', '{', '(']))
+            !line.contains(['\'', '\r', '\0'])
+                && (line.starts_with(&window)
+                    || (line.contains("SurfaceView")
+                        && !line.contains("Background")
+                        && line
+                            .split_once(&prefix)
+                            .is_some_and(|(left, _)| left.ends_with(['[', ' ', '{', '(']))))
         })
-        .max_by_key(|line| line.contains("BLAST"))
+        .max_by_key(|line| (!line.starts_with(&window), line.contains("BLAST")))
 }
 
 #[derive(Default)]
@@ -333,6 +335,18 @@ mod tests {
 
     #[test]
     fn surface_matches_exact_package_and_safe_layer_names() {
+        assert_eq!(
+            surface(
+                "RequestedLayerState{VRI-com.app/Main#9 parentId=8}",
+                "com.app"
+            ),
+            Some("VRI-com.app/Main#9")
+        );
+        assert_eq!(
+            surface("SurfaceView[com.app/Main]#4\nVRI-com.app/Main#9", "com.app"),
+            Some("SurfaceView[com.app/Main]#4")
+        );
+        assert_eq!(surface("VRI-com.app.extra/Main#9", "com.app"), None);
         assert_eq!(
             surface(
                 "RequestedLayerState{abc SurfaceView[com.app/Main](BLAST)#489 parentId=488 z=2}",
