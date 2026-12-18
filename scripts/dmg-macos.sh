@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Package an IsolateScope.app bundle into a compressed (UDZO) DMG with an Applications drop link. The volume is
-# named "IsolateScope <version>", with the version read from the bundle. Pass --sign to sign the DMG itself
+# Package an TraceFlare.app bundle into a compressed (UDZO) DMG with an Applications drop link. The volume is
+# named "TraceFlare <version>", with the version read from the bundle. Pass --sign to sign the DMG itself
 # (needed before notarizing it).
 #
-#   scripts/dmg-macos.sh target/release/bundle/IsolateScope.app isolatescope-1.2.3-macos-universal.dmg
+#   scripts/dmg-macos.sh target/release/bundle/TraceFlare.app traceflare-1.2.3-macos-universal.dmg
 #   scripts/dmg-macos.sh <app> <out.dmg> --sign "Developer ID Application: Name (TEAMID)"
 set -euo pipefail
 
@@ -33,14 +33,14 @@ version=$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.pli
 
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
-ditto "$app" "$stage/IsolateScope.app"
+ditto "$app" "$stage/TraceFlare.app"
 ln -s /Applications "$stage/Applications"
 
 mkdir -p "$(dirname "$out")"
 rm -f "$out"
 # hdiutil create sometimes fails with "Resource busy" on hosted runners, so retry a few times.
 attempt=1
-until hdiutil create -quiet -volname "IsolateScope $version" -srcfolder "$stage" -format UDZO -ov "$out"; do
+until hdiutil create -quiet -volname "TraceFlare $version" -srcfolder "$stage" -format UDZO -ov "$out"; do
   if [ "$attempt" -ge 3 ]; then
     echo "hdiutil create failed after $attempt attempts" >&2
     exit 1
@@ -54,4 +54,4 @@ if [ -n "$identity" ]; then
   codesign --force --timestamp --sign "$identity" "$out"
   codesign --verify --strict "$out"
 fi
-echo "built $out (volume 'IsolateScope $version')"
+echo "built $out (volume 'TraceFlare $version')"

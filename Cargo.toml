@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/isolatescope_ui", "crates/isolatescope_app", "crates/isolatescope_store", "crates/isolatescope_vm", "crates/isolatescope_capture", "crates/isolatescope_analysis"]
+members = ["crates/traceflare_ui", "crates/traceflare_app", "crates/traceflare_store", "crates/traceflare_vm", "crates/traceflare_capture", "crates/traceflare_analysis"]
 
 [workspace.package]
 version = "0.1.0"

@@ -1,14 +1,14 @@
-IsolateScope - a native profiler for Flutter apps
+TraceFlare - a native profiler for Flutter apps
 ==============================================
 
 Run
 ---
-isolatescope.exe is a single file. Run it from anywhere: double-click it, or
+traceflare.exe is a single file. Run it from anywhere: double-click it, or
 start it from a terminal:
 
-    isolatescope.exe
-    isolatescope.exe --version
-    isolatescope.exe --connect <vm-service-url>
+    traceflare.exe
+    traceflare.exe --version
+    traceflare.exe --connect <vm-service-url>
 
 You can leave it where you unzipped it or move it to a folder on your PATH.
 

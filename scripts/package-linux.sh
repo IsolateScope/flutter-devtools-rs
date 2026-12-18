@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Package a Linux isolatescope binary as isolatescope-<version>-linux-x86_64.tar.gz.
+# Package a Linux traceflare binary as traceflare-<version>-linux-x86_64.tar.gz.
 # Usage: scripts/package-linux.sh <binary> <version> <out-dir>
 set -euo pipefail
 
@@ -17,27 +17,27 @@ if [ ! -f "$binary" ]; then
 fi
 
 root=$(cd "$(dirname "$0")/.." && pwd)
-name="isolatescope-$version-linux-x86_64"
+name="traceflare-$version-linux-x86_64"
 
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
 pkg="$stage/$name"
 
 mkdir -p "$pkg/bin" "$pkg/share/applications"
-cp "$binary" "$pkg/bin/isolatescope"
-cp "$root/packaging/linux/io.github.isolatescope.isolatescope.desktop" "$pkg/share/applications/io.github.isolatescope.isolatescope.desktop"
+cp "$binary" "$pkg/bin/traceflare"
+cp "$root/packaging/linux/io.github.traceflaredev.traceflare.desktop" "$pkg/share/applications/io.github.traceflaredev.traceflare.desktop"
 cp "$root/LICENSE" "$pkg/LICENSE"
 cp "$root/packaging/linux/README.txt" "$pkg/README.txt"
 for size in 16 24 32 48 64 128 256 512; do
   dir="$pkg/share/icons/hicolor/${size}x${size}/apps"
   mkdir -p "$dir"
-  cp "$root/assets/icon/linux/isolatescope-$size.png" "$dir/isolatescope.png"
+  cp "$root/assets/icon/linux/traceflare-$size.png" "$dir/traceflare.png"
 done
 
 # Set modes explicitly so the archive does not depend on the umask.
 find "$pkg" -type d -exec chmod 755 {} +
 find "$pkg" -type f -exec chmod 644 {} +
-chmod 755 "$pkg/bin/isolatescope"
+chmod 755 "$pkg/bin/traceflare"
 
 mkdir -p "$out_dir"
 out_dir=$(cd "$out_dir" && pwd)

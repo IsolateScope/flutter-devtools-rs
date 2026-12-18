@@ -1,22 +1,22 @@
 <p align="center">
-  <img src="assets/icon/linux/isolatescope-128.png" width="128" height="128" alt="IsolateScope icon">
+  <img src="assets/icon/linux/traceflare-128.png" width="128" height="128" alt="TraceFlare icon">
 </p>
 
-<h1 align="center">IsolateScope</h1>
+<h1 align="center">TraceFlare</h1>
 
 <p align="center">
   A native Flutter profiler for macOS, Windows and Linux, written in Rust.
 </p>
 
 <p align="center">
-  <a href="https://github.com/IsolateScope/isolatescope/actions/workflows/ci.yml"><img src="https://github.com/IsolateScope/isolatescope/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://github.com/TraceFlareDev/traceflare/actions/workflows/ci.yml"><img src="https://github.com/TraceFlareDev/traceflare/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue.svg" alt="License: Apache-2.0"></a>
 </p>
 
 ---
 
 Flutter DevTools lags on big timelines, loses network logs, and leaves you to work out why a
-frame janked. IsolateScope is a native desktop app that connects to your running Flutter app and tries to
+frame janked. TraceFlare is a native desktop app that connects to your running Flutter app and tries to
 answer the questions directly: why did this frame jank, what is rebuilding too much, and what
 happened around this failed request. Everything is tied together on one time axis, and it stays
 smooth with a million log lines.
@@ -45,7 +45,7 @@ and tested in CI.
   retry automatically; warnings about known data loss stay with the recorded run.
 - **Memory**: a live chart of the app's heap, capacity, external memory and RSS with its garbage
   collections; class counts on demand; and heap snapshots you take yourself (the app pauses while
-  one is written) that IsolateScope analyses for leaked objects with the path that keeps each one alive,
+  one is written) that TraceFlare analyses for leaked objects with the path that keeps each one alive,
   and compares with an earlier snapshot to show what grew.
 - **Finds your apps**: apps started with `flutter run` or `flutter attach` show up on the Connect
   page by themselves. So do apps you open on a booted iOS simulator or an Android device, without
@@ -54,23 +54,27 @@ and tested in CI.
 
 ## Install
 
-Download IsolateScope from the [Releases page](https://github.com/IsolateScope/isolatescope/releases).
+Find downloads on the [Releases page](https://github.com/TraceFlareDev/traceflare/releases).
+The v0.1.0 prerelease predates the rename and still uses the IsolateScope name.
+Build from source for the current TraceFlare features, including Android Device Monitor.
+On first launch, TraceFlare copies settings from an earlier installation if present.
+The original settings remain in place.
 Each release lists these files, plus `SHA256SUMS` to check them:
 
 | Platform | File | Notes |
 | --- | --- | --- |
-| macOS (Apple silicon and Intel) | `isolatescope-<version>-macos-universal.dmg` | Signed and notarized. |
-| Windows (x86_64) | `isolatescope-<version>-windows-x86_64.zip` | Not signed yet. |
-| Linux (x86_64) | `isolatescope-<version>-linux-x86_64.tar.gz` | Needs glibc 2.39 or newer. |
+| macOS (Apple silicon and Intel) | `traceflare-<version>-macos-universal.dmg` | Signed and notarized. |
+| Windows (x86_64) | `traceflare-<version>-windows-x86_64.zip` | Not signed yet. |
+| Linux (x86_64) | `traceflare-<version>-linux-x86_64.tar.gz` | Needs glibc 2.39 or newer. |
 
 Every release is marked as a pre-release.
 
-- **macOS:** open the DMG with a double-click and drag IsolateScope to Applications. The app is signed with a
+- **macOS:** open the DMG with a double-click and drag TraceFlare to Applications. The app is signed with a
   Developer ID and notarized by Apple, so it opens without the unidentified-developer warning (macOS
   may still show its one-time "downloaded from the Internet" prompt).
-- **Windows:** unzip it and run `isolatescope.exe`. The build is not signed yet, so SmartScreen may show
+- **Windows:** unzip it and run `traceflare.exe`. The build is not signed yet, so SmartScreen may show
   "Windows protected your PC". Click "More info", then "Run anyway".
-- **Linux:** unpack the archive and run `bin/isolatescope`. It needs glibc 2.39 or newer (Ubuntu 24.04 or
+- **Linux:** unpack the archive and run `bin/traceflare`. It needs glibc 2.39 or newer (Ubuntu 24.04 or
   Fedora 40 and later) and a few system libraries, including the Vulkan loader and a Vulkan driver
   for your GPU (on Ubuntu or Debian, `mesa-vulkan-drivers` for most GPUs). The `README.txt` in the
   archive lists them.
@@ -89,18 +93,18 @@ sudo apt-get install -y pkg-config libxkbcommon-dev libxkbcommon-x11-dev libwayl
 Then:
 
 ```
-cargo run --release -p isolatescope_app
+cargo run --release -p traceflare_app
 ```
 
-On a Mac, `scripts/bundle-macos.sh --install` builds `IsolateScope.app` with its icon and puts it in
-`/Applications`. Quit IsolateScope before re-running it. Without options the script signs ad hoc, so that app runs on the
+On a Mac, `scripts/bundle-macos.sh --install` builds `TraceFlare.app` with its icon and puts it in
+`/Applications`. Quit TraceFlare before re-running it. Without options the script signs ad hoc, so that app runs on the
 machine that built it; the release builds use `--universal` and `--sign` (see
 [`docs/releasing.md`](docs/releasing.md)).
 
 ## Android Logcat
 
 Install [Android SDK Platform-Tools](https://developer.android.com/tools/releases/platform-tools)
-and enable **Find apps opened on simulators and devices** in IsolateScope settings.
+and enable **Find apps opened on simulators and devices** in TraceFlare settings.
 
 - **USB** — Enable USB debugging in Developer options, connect a data cable and approve
   this computer on the unlocked device.
@@ -161,16 +165,16 @@ indicate unavailable readings. Device serials and logs are omitted.
 
 ## Command line
 
-- `isolatescope --version` prints the version.
-- `isolatescope --connect <vm-service-url>` opens a window and connects it.
-- `isolatescope --startup-trace` opens the window, opens the command palette, prints one JSON line and
+- `traceflare --version` prints the version.
+- `traceflare --connect <vm-service-url>` opens a window and connects it.
+- `traceflare --startup-trace` opens the window, opens the command palette, prints one JSON line and
   quits. Times are milliseconds measured from the start of `main()`:
   `{"main_entry_unix_ms":…,"first_paint_ms":…,"interactive_ms":…,"phases":{…}}`.
   `main_entry_unix_ms` is the wall-clock time at `main()` entry, so a script can add the time
   between spawning the process and `main()`. It exits 1 if the palette did not open.
-- `isolatescope bench-ui <scenario>` replays a scripted interaction over a stress session and prints draw
+- `traceflare bench-ui <scenario>` replays a scripted interaction over a stress session and prints draw
   time, frame interval and latency as JSON (see `docs/milestones/m3-review.md`).
-- `ISOLATESCOPE_LOG=info|debug|trace` raises the log level (the default shows warnings and errors on stderr).
+- `TRACEFLARE_LOG=info|debug|trace` raises the log level (the default shows warnings and errors on stderr).
 
 Settings has a switch for finding apps opened on simulators and Android devices.
 
@@ -188,19 +192,19 @@ cargo test --workspace
 ### Release budgets
 
 The performance budget tests (`-- budget`, release mode only) always run and print what they
-measured. They fail the build only when `ISOLATESCOPE_BUDGETS=strict` is set, which is how to run them on
+measured. They fail the build only when `TRACEFLARE_BUDGETS=strict` is set, which is how to run them on
 the reference machine:
 
 ```
-ISOLATESCOPE_BUDGETS=strict cargo test --workspace --release -- budget
+TRACEFLARE_BUDGETS=strict cargo test --workspace --release -- budget
 ```
 
 Hosted CI runners are slower and noisier than that machine, so CI runs them report-only.
 
 ### Live integration test
 
-`crates/isolatescope_capture/tests/jank_lab_live.rs` runs the real capture against a running `jank_lab`
-(discovery, logs, network, hot restart). It is ignored unless `ISOLATESCOPE_JANK_LAB=1`. With Flutter
+`crates/traceflare_capture/tests/jank_lab_live.rs` runs the real capture against a running `jank_lab`
+(discovery, logs, network, hot restart). It is ignored unless `TRACEFLARE_JANK_LAB=1`. With Flutter
 installed and a desktop device available:
 
 ```
@@ -208,12 +212,12 @@ scripts/jank-lab-it.sh debug     # or: profile
 ```
 
 The script starts `flutter run --machine` for the fixture, waits for the VM service, runs the
-test with `ISOLATESCOPE_JANK_LAB_VM_URI` set, and stops only the app it started. It prints three
+test with `TRACEFLARE_JANK_LAB_VM_URI` set, and stops only the app it started. It prints three
 timings: `attach_ms` (`connect()` to the first `Connected` status), `attach_to_data_ms`
 (`connect()` to the first live log record in a snapshot) and `first_log_ms` (the `emit_levels`
 call to its record in a snapshot). Hot restart is required in debug and skipped in profile.
 In profile mode it also checks that slow frames are blamed on the right code. Those checks depend
-on the machine, so they fail the run locally but only report on CI (`ISOLATESCOPE_BUDGETS` overrides this).
+on the machine, so they fail the run locally but only report on CI (`TRACEFLARE_BUDGETS` overrides this).
 Discovery uses your real registry directory and picks the app named `jank_lab`; other Dart
 tooling on the machine is ignored. In CI this is the `jank_lab_live` job (Linux, under
 `xvfb-run`).
@@ -221,7 +225,7 @@ tooling on the machine is ignored. In CI this is the `jank_lab_live` job (Linux,
 ## How it is built
 
 The design, the reasons behind it and the milestone plan are in
-[`docs/design/2026-11-18-isolatescope-design.md`](docs/design/2026-11-18-isolatescope-design.md).
+[`docs/design/2026-11-18-traceflare-design.md`](docs/design/2026-11-18-traceflare-design.md).
 Each milestone has a review record in `docs/milestones/`. The UI uses GPUI, the UI framework of the [Zed](https://github.com/zed-industries/zed)
 editor, through `gpui-kit`.
 
@@ -233,7 +237,7 @@ follows the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## Support the project
 
-IsolateScope is free and open source. If it saves you time, you can support its development on
+TraceFlare is free and open source. If it saves you time, you can support its development on
 [Ko-fi](https://ko-fi.com/nikakirkitadze). Sponsorship pays for the Apple Developer membership and a
 Windows code-signing certificate for signed releases, for test devices, and for maintenance.
 
@@ -242,5 +246,5 @@ Windows code-signing certificate for signed releases, for test devices, and for 
 Apache-2.0, see [LICENSE](LICENSE). Bundled fonts (Inter, JetBrains Mono) are under the SIL Open
 Font License. The icons come from Lucide, under the ISC licence.
 
-IsolateScope is an independent project. It is not affiliated with or endorsed by Google or the Flutter
+TraceFlare is an independent project. It is not affiliated with or endorsed by Google or the Flutter
 team. Flutter and the related logo are trademarks of Google LLC.

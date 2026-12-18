@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 /// Provokes retained objects after a screen is closed. `LeakyScreen` leaves a
 /// listener on [AppEvents], never disposes a `TextEditingController`, and
 /// parks a disposed `ScrollController` in [LeakJar]. Open the screen, go back,
-/// then look for the instances in the IsolateScope Memory tool's snapshot diff.
+/// then look for the instances in the TraceFlare Memory tool's snapshot diff.
 class AppEvents extends ChangeNotifier {
   AppEvents._();
 

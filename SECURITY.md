@@ -11,10 +11,10 @@ reply within a week.
 
 ## Supported versions
 
-IsolateScope has no releases yet. Fixes go into the `master` branch.
+TraceFlare is in prerelease. Fixes go into the `master` branch.
 
 ## Scope
 
-IsolateScope connects to Dart VM services on your machine and on attached devices, and it reads device logs
+TraceFlare connects to Dart VM services on your machine and on attached devices, and it reads device logs
 through `adb` and `xcrun simctl`. Problems in how it handles that data, such as a malicious app
-making IsolateScope run commands or read files it shouldn't, are in scope.
+making TraceFlare run commands or read files it shouldn't, are in scope.
