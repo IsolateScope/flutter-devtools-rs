@@ -4,6 +4,7 @@
 pub mod android;
 pub mod follow;
 pub mod marker;
+pub mod monitor;
 pub mod processes;
 pub mod simulator_watch;
 pub mod simulators;
@@ -63,6 +64,12 @@ pub enum PlatformState {
     Off,
     Watching {
         devices: usize,
+    },
+    /// Authorized ADB transports, including wireless devices without a Flutter VM.
+    Android {
+        devices: Vec<android::AndroidDevice>,
+        unauthorized: bool,
+        offline: bool,
     },
     Unavailable(String),
 }

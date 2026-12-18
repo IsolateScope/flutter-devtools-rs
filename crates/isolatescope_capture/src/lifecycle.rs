@@ -58,6 +58,7 @@ pub(crate) struct Lifecycle {
     /// The status to go back to when an automatic attempt fails.
     restore: Option<ConnStatus>,
     pub(crate) recording: bool,
+    pub(crate) logcat_bytes: usize,
     last_vm: Option<VmIdent>,
     /// The app of the current or last run, kept for the status after it stops.
     pub(crate) app: Option<AppInfo>,
@@ -77,6 +78,7 @@ impl Lifecycle {
             auto: false,
             restore: None,
             recording: true,
+            logcat_bytes: 0,
             last_vm: None,
             app: None,
             shared: None,
@@ -205,7 +207,7 @@ impl Session {
                     give_up: now + self.cfg.reconnect_uri_give_up,
                 });
             }
-            None => {}
+            Some(Target::Logcat(_)) | None => {}
         }
         let st = self.disconnected(reason);
         self.status.send_replace(st);
@@ -316,7 +318,7 @@ impl Session {
         );
     }
 
-    pub(crate) fn disconnect(&mut self) {
+    pub(crate) fn disconnect(&mut self, reason: &str) {
         let had_connection = !matches!(
             *self.status.borrow(),
             ConnStatus::Idle | ConnStatus::Failed { .. }
@@ -332,7 +334,7 @@ impl Session {
         self.life.auto = false;
         self.life.restore = None;
         if had_connection {
-            let st = self.disconnected("Disconnected.".to_string());
+            let st = self.disconnected(reason.to_string());
             self.status.send_replace(st);
         }
     }
@@ -459,6 +461,7 @@ impl Session {
         if self.writer.is_none() {
             return;
         }
+        self.life.logcat_bytes = 0;
         self.new_heap_session();
         let timeline_issues = self
             .current_run
@@ -558,6 +561,7 @@ impl Session {
             Ingest::StartRun { .. }
             | Ingest::Failed { .. }
             | Ingest::Closed
+            | Ingest::Logcat(..)
             | Ingest::Log(_)
             | Ingest::Frame(_)
             | Ingest::FlutterVersion { .. }

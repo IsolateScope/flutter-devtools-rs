@@ -21,7 +21,6 @@ use gpui_kit::{
 use isolatescope_analysis::breakdown::Phase;
 use isolatescope_analysis::explain::{BuildTracing, CpuState, Explanation, build_tracing, explain};
 use isolatescope_analysis::user_code::is_user_library;
-use isolatescope_capture::ConnStatus;
 use isolatescope_store::Snapshot;
 use isolatescope_store::cpu::CpuStatus;
 use isolatescope_store::frames::{FrameStatus, RasterPhase, UiPhases, frame_status};
@@ -64,7 +63,7 @@ pub(super) fn pane_build(
 /// result is compared by identity: an analysis that shows something new is a new `Arc`.
 pub(super) fn pane_key(view: &PerformanceView, cx: &gpui_kit::App) -> String {
     let session = view.session.read(cx);
-    let connected = matches!(session.status(), ConnStatus::Connected { .. });
+    let connected = session.status().vm_connected();
     let snap = session.snapshot();
     let result = view
         .details
@@ -585,7 +584,7 @@ impl PerformanceView {
             || self.session.read(cx).snapshot().clone(),
             |r| r.snap.clone(),
         );
-        let connected = matches!(self.session.read(cx).status(), ConnStatus::Connected { .. });
+        let connected = self.session.read(cx).status().vm_connected();
         let frame = self
             .selection
             .and_then(|id| snap.frames.get(id.seq as usize))

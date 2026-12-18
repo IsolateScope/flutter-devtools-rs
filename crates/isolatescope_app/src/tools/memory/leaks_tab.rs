@@ -24,7 +24,6 @@ use gpui_kit::{
     TestSupportExt as _, UniformListScrollHandle, Window, div, uniform_list,
 };
 use isolatescope_analysis::heap::leaks::path_text;
-use isolatescope_capture::ConnStatus;
 use isolatescope_store::heap::{
     Check, Edge, Growth, HeapId, HeapRecord, HeapStage, HeapSummary, LeakFinding, LeakKind, PathHop,
 };
@@ -562,7 +561,7 @@ impl LeaksTab {
     }
 
     fn connected(&self, cx: &App) -> bool {
-        matches!(self.session.read(cx).status(), ConnStatus::Connected { .. })
+        self.session.read(cx).status().vm_connected()
     }
 
     /// A new session: nothing of the old one stays.

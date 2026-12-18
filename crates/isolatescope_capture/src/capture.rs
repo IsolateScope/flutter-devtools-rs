@@ -24,11 +24,15 @@ use crate::lifecycle::Lifecycle;
 use crate::status::ConnStatus;
 use isolatescope_store::memory::{AllocProfile, AllocRow, MemorySample};
 
+/// Estimated retained cost of device-wide logs, including a per-record allowance.
+const LOGCAT_BUDGET: usize = 128 * 1024 * 1024;
+
 /// What to connect to.
 #[derive(Clone)]
 pub enum Target {
     Discovered(DiscoveredApp),
     Uri(VmServiceUri),
+    Logcat(isolatescope_vm::devices::android::AndroidDevice),
 }
 
 /// A command from the app. Handled in one place: [`Session::command`].
@@ -294,7 +298,7 @@ impl Session {
                     }
                     Some(SessionMsg::Command(Command::Disconnect)) => {
                         self.restore_profiling().await;
-                        self.disconnect();
+                        self.disconnect("Disconnected.");
                     }
                     Some(SessionMsg::Command(c)) => self.command(c),
                     Some(SessionMsg::Ingest(g, i))
@@ -474,6 +478,22 @@ impl Session {
             | Ingest::HeapStage(..)
             | Ingest::HeapFailed { .. }
             | Ingest::HeapReceived { .. } => {}
+            Ingest::Logcat(batch, ack) => {
+                if recording {
+                    // Device-wide logging can produce thousands of lines per second.
+                    // Bound both retained strings and record count across reconnects.
+                    for log in batch {
+                        let cost = log.text.len() + log.logger.len() + 128;
+                        if self.life.logcat_bytes + cost > LOGCAT_BUDGET {
+                            self.disconnect("Logcat reached the session limit. Start a new session before reconnecting.");
+                            return;
+                        }
+                        self.life.logcat_bytes += cost;
+                        w.push_log(log);
+                    }
+                }
+                let _ = ack.send(());
+            }
             Ingest::Log(l) => {
                 if recording {
                     w.push_log(l);
@@ -614,6 +634,68 @@ mod tests {
             Arc::new(AtomicBool::new(false)),
         );
         (s, tx)
+    }
+
+    #[test]
+    fn logcat_pause_and_budget_reset() {
+        use isolatescope_store::{
+            clock::Calibration,
+            logs::{LogInput, LogLevel, LogSource},
+            run::{AppInfo, Mode},
+            time::SessionTime,
+        };
+        let (mut s, _tx) = session();
+        let (reply, _rx) = tokio::sync::oneshot::channel();
+        s.start_run(
+            AppInfo {
+                name: "Android Logcat".into(),
+                device: Some("Pixel".into()),
+                mode: Mode::Logcat,
+                flutter_version: None,
+                workspace: None,
+                vm_uri: String::new(),
+                pid: None,
+            },
+            None,
+            Calibration {
+                skew_us: 0,
+                timeline_to_wall_us: 0,
+            },
+            None,
+            0,
+            reply,
+        );
+        assert!(!s.status.borrow().vm_connected());
+        let batch = || {
+            Ingest::Logcat(
+                vec![LogInput {
+                    run: RunId(1),
+                    time: SessionTime(0),
+                    clamped: false,
+                    level: LogLevel::Info,
+                    source: LogSource::Logcat,
+                    logger: "tag".into(),
+                    text: "hello".into(),
+                    error: None,
+                }],
+                tokio::sync::oneshot::channel().0,
+            )
+        };
+        s.set_recording(false);
+        s.ingest(batch());
+        assert_eq!(s.life.logcat_bytes, 0);
+        s.set_recording(true);
+        s.ingest(batch());
+        assert!(s.life.logcat_bytes > 0);
+        s.life.logcat_bytes = LOGCAT_BUDGET;
+        s.ingest(batch());
+        assert!(
+            matches!(&*s.status.borrow(),ConnStatus::Disconnected{reason,..} if reason.contains("limit"))
+        );
+        s.publish_now();
+        assert_eq!(s.snap_tx.borrow().logs.len(), 1);
+        s.new_session();
+        assert_eq!(s.life.logcat_bytes, 0);
     }
 
     #[test]

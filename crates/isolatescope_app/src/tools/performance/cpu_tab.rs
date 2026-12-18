@@ -25,7 +25,6 @@ use gpui_kit::{
 };
 use isolatescope_analysis::cpu_tree::{CallTree, bottom_up, flame_spans, period_for, top_down};
 use isolatescope_analysis::user_code::is_user_library;
-use isolatescope_capture::ConnStatus;
 use isolatescope_store::Snapshot;
 use isolatescope_store::cpu::{CpuSnapshot, CpuStatus, DEFAULT_PERIOD_US};
 use isolatescope_ui::theme::TokensExt as _;
@@ -838,7 +837,7 @@ impl CpuTab {
     fn render_toolbar(&self, cx: &mut Context<Self>) -> AnyElement {
         let t = *cx.tokens();
         let (accent, off) = (Hsla::from(t.accent), Hsla::from(t.text_faint));
-        let connected = matches!(self.session.read(cx).status(), ConnStatus::Connected { .. });
+        let connected = self.session.read(cx).status().vm_connected();
         let mut bar = div()
             .id("cpu-toolbar")
             .test_support()

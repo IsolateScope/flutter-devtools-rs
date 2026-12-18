@@ -69,6 +69,7 @@ pub enum LogSource {
     Stderr,
     FlutterError,
     Navigation,
+    Logcat,
 }
 
 impl LogSource {
@@ -79,6 +80,7 @@ impl LogSource {
             LogSource::Stderr => "Stderr",
             LogSource::FlutterError => "Flutter error",
             LogSource::Navigation => "Navigation",
+            LogSource::Logcat => "Logcat",
         }
     }
 

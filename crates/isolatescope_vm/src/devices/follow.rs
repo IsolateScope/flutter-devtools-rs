@@ -216,6 +216,8 @@ async fn run_child(
     children: &Children,
 ) -> bool {
     let mut cmd = Command::new(program);
+    #[cfg(windows)]
+    cmd.creation_flags(0x08000000); // CREATE_NO_WINDOW
     cmd.args(args)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
@@ -262,6 +264,8 @@ pub async fn run_once(
     children: &Children,
 ) -> Option<String> {
     let mut cmd = Command::new(program);
+    #[cfg(windows)]
+    cmd.creation_flags(0x08000000); // CREATE_NO_WINDOW
     cmd.args(args)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())

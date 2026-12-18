@@ -16,11 +16,23 @@ use isolatescope_ui::tokens::{alpha, font, layout, radius, row, space};
 /// The banner's text and its button (id and label) for a disconnected status.
 pub fn banner_copy(status: &ConnStatus) -> Option<(String, &'static str, &'static str)> {
     let ConnStatus::Disconnected {
-        app, waiting_for, ..
+        app,
+        waiting_for,
+        reason,
     } = status
     else {
         return None;
     };
+    if app
+        .as_ref()
+        .is_some_and(|a| a.mode == isolatescope_store::run::Mode::Logcat)
+    {
+        return Some((
+            format!("{reason} Recorded logs are kept."),
+            "banner-connect",
+            "Choose a device",
+        ));
+    }
     let name = app.as_ref().map_or("The app", |a| a.name.as_str());
     Some(if waiting_for.is_some() {
         (

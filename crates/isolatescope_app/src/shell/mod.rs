@@ -333,8 +333,16 @@ impl MainWindow {
         let mut rx = cx.global::<CaptureHost>().device_status();
         self._device_status_task = Some(cx.spawn(async move |this, cx| {
             while rx.changed().await.is_ok() {
-                rx.borrow_and_update();
-                if this.update(cx, |_, cx| cx.notify()).is_err() {
+                let android = rx.borrow_and_update().android.clone();
+                if this
+                    .update(cx, |shell, cx| {
+                        if let Some(page) = &shell.start {
+                            page.update(cx, |page, cx| page.set_android(android, cx));
+                        }
+                        cx.notify();
+                    })
+                    .is_err()
+                {
                     break;
                 }
             }
@@ -383,6 +391,11 @@ impl MainWindow {
     /// Hands the location's range and selection to the Logs list.
     fn sync_logs(&mut self, cx: &mut Context<Self>) {
         let loc = self.current().clone();
+        if loc.page != Page::Start
+            && let Some(start) = &self.start
+        {
+            start.update(cx, |page, cx| page.close_monitor(cx));
+        }
         let selection = match loc.selection {
             Some(Selection::Log(id)) => Some(id),
             _ => None,
@@ -397,8 +410,7 @@ impl MainWindow {
     /// an app is connected.
     fn frames_routed(&self, cx: &App) -> bool {
         let session = self.session.read(cx);
-        !session.snapshot().frames.is_empty()
-            || matches!(session.status(), ConnStatus::Connected { .. })
+        !session.snapshot().frames.is_empty() || session.status().vm_connected()
     }
 
     /// Whether the Timeline page shows its lanes: any lane has data, or an app is connected. Data
@@ -442,7 +454,7 @@ impl MainWindow {
             || !memory.gcs().is_empty()
             || !memory.profiles().is_empty()
             || !memory.heaps().is_empty()
-            || matches!(session.status(), ConnStatus::Connected { .. })
+            || session.status().vm_connected()
     }
 
     /// Shows a Memory tab, going to the page first.
@@ -456,7 +468,7 @@ impl MainWindow {
     /// taken or analysed it only opens the page.
     fn take_heap_snapshot(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let session = self.session.read(cx);
-        if !matches!(session.status(), ConnStatus::Connected { .. }) {
+        if !session.status().vm_connected() {
             return;
         }
         let busy = session.snapshot().memory.busy().is_some();
@@ -518,7 +530,7 @@ impl MainWindow {
     /// no run to ask, the setting's default stands in.
     fn toggle_trace_widget_builds(&mut self, cx: &mut Context<Self>) {
         let session = self.session.read(cx);
-        let connected = matches!(session.status(), ConnStatus::Connected { .. });
+        let connected = session.status().vm_connected();
         let now = session
             .snapshot()
             .runs
@@ -531,8 +543,7 @@ impl MainWindow {
     /// Whether the Network page shows the table: there are requests, or an app is connected.
     fn network_routed(&self, cx: &App) -> bool {
         let session = self.session.read(cx);
-        !session.snapshot().net.is_empty()
-            || matches!(session.status(), ConnStatus::Connected { .. })
+        !session.snapshot().net.is_empty() || session.status().vm_connected()
     }
 
     pub(crate) fn performance_view(&self) -> &Entity<PerformanceView> {

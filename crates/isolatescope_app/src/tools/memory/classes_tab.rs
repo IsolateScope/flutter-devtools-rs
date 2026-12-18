@@ -209,7 +209,6 @@ use gpui_kit::{
     Styled as _, Subscription, Task, TestSupportExt as _, UniformListScrollHandle, Window, div,
     uniform_list,
 };
-use isolatescope_capture::ConnStatus;
 use isolatescope_ui::empty_state::EmptyState;
 use isolatescope_ui::theme::TokensExt as _;
 use isolatescope_ui::tokens::{alpha, font, layout, motion, radius, row, space, table};
@@ -516,7 +515,7 @@ impl ClassesTab {
     }
 
     fn connected(&self, cx: &App) -> bool {
-        matches!(self.session.read(cx).status(), ConnStatus::Connected { .. })
+        self.session.read(cx).status().vm_connected()
     }
 
     /// Whether Refresh cannot be used.

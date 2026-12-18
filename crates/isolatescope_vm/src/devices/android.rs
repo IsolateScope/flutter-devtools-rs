@@ -19,6 +19,13 @@ use super::processes::Processes;
 use super::{Candidate, Platform, PlatformState, SHUTDOWN_CAP, WatchTiming};
 use crate::discovery::pid_alive;
 
+/// A single ADB transport. The same model can appear over USB and Wi-Fi.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct AndroidDevice {
+    pub serial: String,
+    pub model: String,
+}
+
 const ADB_TIMEOUT: Duration = Duration::from_secs(5);
 const REMOVE_TIMEOUT: Duration = Duration::from_secs(2);
 const STABLE_RUN: Duration = Duration::from_secs(30);
@@ -485,19 +492,32 @@ impl Watcher {
     }
 
     async fn on_frame(&mut self, devices: Vec<(String, String)>, tx: &mpsc::UnboundedSender<Ev>) {
+        let unauthorized = devices.iter().any(|(_, state)| state == "unauthorized");
+        let offline = devices.iter().any(|(_, state)| state == "offline");
         let live: HashSet<String> = devices
             .into_iter()
             .filter(|(_, state)| state == "device")
             .map(|(serial, _)| serial)
             .collect();
-        self.status.send_replace(PlatformState::Watching {
-            devices: live.len(),
-        });
         if let Some(text) =
             run_once(&self.adb, &["devices", "-l"], ADB_TIMEOUT, &self.children).await
         {
             self.names.extend(parse_devices_l(&text));
         }
+        self.names.retain(|serial, _| live.contains(serial));
+        let mut devices: Vec<_> = live
+            .iter()
+            .map(|serial| AndroidDevice {
+                model: self.names.get(serial).unwrap_or(serial).clone(),
+                serial: serial.clone(),
+            })
+            .collect();
+        devices.sort_by(|a, b| a.serial.cmp(&b.serial));
+        self.status.send_replace(PlatformState::Android {
+            devices,
+            unauthorized,
+            offline,
+        });
         let gone: Vec<String> = self
             .devices
             .keys()
@@ -1087,7 +1107,10 @@ esac
             assert_eq!(c.pid, 4242);
             assert_eq!(c.device_id, "emulator-5554");
             assert_eq!(c.vm_uri, format!("http://127.0.0.1:{port}/tok=/"));
-            assert_eq!(*status.borrow(), PlatformState::Watching { devices: 1 });
+            assert!(
+                matches!(&*status.borrow(), PlatformState::Android { devices, .. }
+                if devices == &[AndroidDevice { serial: "emulator-5554".into(), model: "sdk gphone64 arm64".into() }])
+            );
 
             // Closing the listener's side makes the forwarded port dead.
             held.abort();
@@ -1214,7 +1237,9 @@ esac
                 until(|| out.borrow().is_empty(), 3).await,
                 "candidate leaves"
             );
-            assert_eq!(*status.borrow(), PlatformState::Watching { devices: 0 });
+            assert!(
+                matches!(&*status.borrow(), PlatformState::Android { devices, .. } if devices.is_empty())
+            );
             assert!(watch.held.snapshot().is_empty());
             // adb drops a detached device's forwards itself: no remove must be run for it.
             tokio::time::sleep(Duration::from_millis(600)).await;
@@ -1295,7 +1320,7 @@ esac
             );
             assert!(
                 until(
-                    || *status.borrow() == PlatformState::Watching { devices: 1 },
+                    || matches!(&*status.borrow(), PlatformState::Android { devices, .. } if devices.len() == 1),
                     4
                 )
                 .await,
@@ -1393,7 +1418,7 @@ esac
             );
             assert!(
                 until(
-                    || *status.borrow() == PlatformState::Watching { devices: 1 },
+                    || matches!(&*status.borrow(), PlatformState::Android { devices, .. } if devices.len() == 1),
                     3
                 )
                 .await

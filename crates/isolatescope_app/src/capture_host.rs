@@ -209,6 +209,14 @@ impl CaptureHost {
         });
     }
 
+    pub(crate) fn monitor_android(
+        &self,
+        serial: String,
+        app: Option<isolatescope_vm::devices::monitor::Process>,
+    ) -> tokio::sync::mpsc::Receiver<isolatescope_vm::devices::monitor::Update> {
+        isolatescope_vm::devices::monitor::start(&self.runtime.handle(), serial, app)
+    }
+
     /// A new capture in `Idle`, sharing the host's discovery for reconnects.
     pub fn new_capture(&self, config: CaptureConfig) -> Box<dyn CaptureControl> {
         Box::new(Capture::start(

@@ -8,6 +8,8 @@ pub enum Mode {
     Debug,
     Profile,
     Unknown,
+    /// Device logs without a Dart VM connection.
+    Logcat,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

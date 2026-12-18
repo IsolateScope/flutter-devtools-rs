@@ -30,6 +30,10 @@ and tested in CI.
 
 - **Logs** and **Network**: search and filter a million log lines or a hundred thousand requests
   while the app keeps running, with details for every record and body.
+- **[Android Device Monitor](#android-device-monitor)** charts CPU, resident memory,
+  presented FPS and network throughput for running Android apps, including release builds.
+- **[Android Logcat](#android-logcat)** streams device logs over USB or Wi-Fi without requiring
+  a running Flutter app.
 - **Performance**: frames with their build, raster and GC phases and a one-sentence reason for each
   slow frame; the CPU profile (bottom-up, top-down, flame chart); widget rebuild counts (turn on
   "Trace widget builds" in profile mode); and the raw timeline trace.
@@ -92,6 +96,68 @@ On a Mac, `scripts/bundle-macos.sh --install` builds `IsolateScope.app` with its
 `/Applications`. Quit IsolateScope before re-running it. Without options the script signs ad hoc, so that app runs on the
 machine that built it; the release builds use `--universal` and `--sign` (see
 [`docs/releasing.md`](docs/releasing.md)).
+
+## Android Logcat
+
+Install [Android SDK Platform-Tools](https://developer.android.com/tools/releases/platform-tools)
+and enable **Find apps opened on simulators and devices** in IsolateScope settings.
+
+- **USB** — Enable USB debugging in Developer options, connect a data cable and approve
+  this computer on the unlocked device.
+- **Wi-Fi** — On Android 11 or later, use the same Wi-Fi network as your computer. Enable
+  Wireless debugging in Developer options and [pair with Android Studio or ADB](https://developer.android.com/tools/adb#connect-to-a-device-over-wi-fi).
+  For the CLI, choose **Pair device with pairing code** and run `adb pair IP:PAIRING_PORT`.
+  Enter the code at the prompt. If the device doesn't appear, run `adb connect IP:DEBUG_PORT`
+  using the address on the main Wireless debugging screen. The ports can differ.
+
+Check that `adb devices -l` lists the device as `device`. In **Connect → Android devices**,
+choose **Stream logs** for the matching serial or network address. This replaces the current
+connection in that window. Logcat can include sensitive information from other apps.
+
+In **Logs**, filter by severity, select Android tags in **Logger**, or search for a message
+or a PID like `[1234]`. Times reflect receipt on the computer. Pause recording to skip incoming
+messages or disconnect to stop streaming. Reconnect from **Connect** after unplugging a device.
+
+**Clear** hides earlier logs and returns to the live end of the stream. It keeps your search
+and filters and resets the shared time range. **Show earlier logs** restores the hidden rows.
+Neither action clears the device buffer or deletes session data.
+
+Logs stay in memory until you start a new session or close the window. Capture stops at an
+estimated 128 MiB of Logcat data per session. Choose **New Session** to clear it.
+
+## Android Device Monitor
+
+Connect over [USB or wireless ADB](#android-logcat). Open the target app on Android, then
+choose **Connect → Android devices → Monitor app** for that device. Search by package or
+PID and choose **Monitor**. Use **Refresh** if you launched the app after opening the list.
+This works without root, app changes or a Dart VM service. It does not monitor iOS releases.
+
+- CPU uses 100% per core. Resident memory (RSS) includes native and shared pages, so it
+  differs from the Dart heap.
+- FPS measures presentations on a matching SurfaceView or, if none is found, the app
+  window. Keep the app visible. This does not measure Flutter build and raster times.
+- Jank counts intervals at least 1.5 times the median frame interval in each sample.
+  Estimated dropped frames count the extra intervals rounded to the nearest frame.
+  Both need at least eight new intervals between 2 ms and 250 ms. Longer pauses are
+  excluded. Changes in animation speed can affect these estimates and Android may
+  discard older timestamps between samples.
+- The memory warning compares four consecutive 15-second RSS averages. Each must rise
+  by more than 1 MiB, with overall growth of at least 32 MiB and 10%. Check whether
+  memory settles after activity stops. Growth alone cannot establish a leak.
+- Received and sent rates and totals cover all processes sharing the Android UID.
+  Totals sum observed byte changes and skip gaps and counter resets. No URLs, headers
+  or request bodies are collected.
+
+Recording starts automatically. Charts show the last 60 samples about two seconds apart.
+A dash means a reading is pending or unavailable. **Stop** or a disconnected device
+freezes the recording. Recording also stops at 43,200 samples (about 24 hours).
+
+Choose **Export CSV** during recording or after stopping to save a snapshot of the
+whole session. Export before leaving Connect, changing apps or starting again, as those
+actions discard the recording. For build comparisons, save each run under a different
+filename and compare the same period using `elapsed_ms`. Rows include the process name,
+PID, UID, CPU, RSS, FPS, throughput, byte changes and frame estimates. Blank fields
+indicate unavailable readings. Device serials and logs are omitted.
 
 ## Command line
 

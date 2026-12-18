@@ -21,7 +21,6 @@ use gpui_kit::{
     Styled as _, Subscription, Task, TestSupportExt as _, Window, div,
 };
 use isolatescope_analysis::rebuilds::{RebuildTally, WidgetCount, frame_rebuilds, tally_rebuilds};
-use isolatescope_capture::ConnStatus;
 use isolatescope_store::Snapshot;
 use isolatescope_ui::theme::TokensExt as _;
 use isolatescope_ui::tokens::{font, layout, motion, row, space, table};
@@ -316,12 +315,11 @@ impl RebuildsTab {
     /// Whether the app is connected and its latest run traces widget builds now.
     pub fn tracing_on(&self, cx: &App) -> bool {
         let session = self.session.read(cx);
-        matches!(session.status(), ConnStatus::Connected { .. })
-            && session.snapshot().runs.last().is_some_and(|r| r.tracing)
+        session.status().vm_connected() && session.snapshot().runs.last().is_some_and(|r| r.tracing)
     }
 
     fn connected(&self, cx: &App) -> bool {
-        matches!(self.session.read(cx).status(), ConnStatus::Connected { .. })
+        self.session.read(cx).status().vm_connected()
     }
 
     fn key(&self, cx: &App) -> Key {

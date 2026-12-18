@@ -193,7 +193,6 @@ impl LogsView {
             .on_action(cx.listener(|this, _: &Escape, window, cx| {
                 window.focus(&this.focus_handle(), cx);
             }))
-            .flex_none()
             .w(layout::SEARCH_WIDTH)
             .min_w(layout::SEARCH_MIN)
             .child(Input::new(&self.search).cleanable(true));
@@ -265,6 +264,14 @@ impl LogsView {
             .px(space::S16)
             .border_b(layout::BORDER)
             .border_color(Hsla::from(t.border))
+            .child(
+                Button::new("logs-clear")
+                    .label("Clear")
+                    .ghost()
+                    .compact()
+                    .tooltip("Hide previous logs and follow new ones. Keeps the recording.")
+                    .on_click(cx.listener(|this, _, _, cx| this.clear_logs(cx))),
+            )
             .children(chips)
             .child(div().id("logs-source").test_support().child(sources))
             .child(div().id("logs-logger").test_support().child(loggers))

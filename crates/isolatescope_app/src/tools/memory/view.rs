@@ -23,7 +23,6 @@ use gpui_kit::{
     StatefulInteractiveElement as _, StyleRefinement, Styled as _, Subscription,
     TestSupportExt as _, Window, anchored, deferred, div, point,
 };
-use isolatescope_capture::ConnStatus;
 use isolatescope_ui::theme::TokensExt as _;
 use isolatescope_ui::tokens::{font, layout, radius, space};
 
@@ -354,7 +353,7 @@ impl MemoryView {
     }
 
     fn connected(&self, cx: &gpui_kit::App) -> bool {
-        matches!(self.session.read(cx).status(), ConnStatus::Connected { .. })
+        self.session.read(cx).status().vm_connected()
     }
 
     fn render_tabs(&self, cx: &mut Context<Self>) -> AnyElement {

@@ -31,7 +31,9 @@ pub fn chip_label(status: &ConnStatus) -> String {
             let mode = match app.mode {
                 isolatescope_store::run::Mode::Debug => Some("debug"),
                 isolatescope_store::run::Mode::Profile => Some("profile"),
-                isolatescope_store::run::Mode::Unknown => None,
+                isolatescope_store::run::Mode::Unknown | isolatescope_store::run::Mode::Logcat => {
+                    None
+                }
             };
             let parts = [Some(app.name.as_str()), app.device.as_deref(), mode];
             parts.into_iter().flatten().collect::<Vec<_>>().join(" · ")

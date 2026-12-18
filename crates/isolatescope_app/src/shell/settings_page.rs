@@ -177,6 +177,13 @@ fn set_find_device_apps(on: bool, shell: &WeakEntity<MainWindow>, cx: &mut App) 
 fn state_line(name: &str, state: &PlatformState, unit: &str) -> String {
     match state {
         PlatformState::Off => format!("{name}: off"),
+        PlatformState::Android { devices, .. } => state_line(
+            name,
+            &PlatformState::Watching {
+                devices: devices.len(),
+            },
+            unit,
+        ),
         PlatformState::Watching { devices } => {
             let unit = if unit == "devices" && *devices == 1 {
                 "device"
