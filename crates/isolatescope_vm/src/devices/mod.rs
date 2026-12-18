@@ -4,6 +4,7 @@
 pub mod android;
 pub mod follow;
 pub mod marker;
+pub mod monitor;
 pub mod processes;
 pub mod simulator_watch;
 pub mod simulators;

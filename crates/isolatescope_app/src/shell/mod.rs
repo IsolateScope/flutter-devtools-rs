@@ -391,6 +391,11 @@ impl MainWindow {
     /// Hands the location's range and selection to the Logs list.
     fn sync_logs(&mut self, cx: &mut Context<Self>) {
         let loc = self.current().clone();
+        if loc.page != Page::Start
+            && let Some(start) = &self.start
+        {
+            start.update(cx, |page, cx| page.close_monitor(cx));
+        }
         let selection = match loc.selection {
             Some(Selection::Log(id)) => Some(id),
             _ => None,

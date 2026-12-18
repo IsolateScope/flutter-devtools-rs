@@ -1,5 +1,7 @@
 //! The start page: connect to a running app from a live list, a pasted URL or a recent one.
 
+mod monitor;
+
 use crate::actions::{AppListConnect, AppListNext, AppListPrev};
 use crate::capture_host::{CaptureHost, CaptureHostFailure};
 use crate::keymap::APP_LIST_CONTEXT;
@@ -28,7 +30,7 @@ use tokio::sync::watch;
 /// How long the page says it is looking before it gives up waiting for the first scan.
 const SCAN_WAIT: Duration = Duration::from_secs(2); // token-check: allow: first-scan grace period
 
-const EMPTY_COPY: &str = "No running Flutter apps found. Start one with `flutter run`, or open a debug or profile build on a simulator or a connected device. Release builds can't be connected. Or paste a VM service URL below.";
+const EMPTY_COPY: &str = "No running Flutter apps found. Start one with `flutter run`, or open a debug or profile build on a simulator or a connected device. For Android release builds, use Monitor app below. Or paste a VM service URL below.";
 
 const IPHONE_COPY: &str =
     "Apps on a connected iPhone appear only when started with `flutter run` or `flutter attach`.";
@@ -47,6 +49,7 @@ enum Pending {
 
 pub struct StartPage {
     android: PlatformState,
+    monitor: Option<monitor::Panel>,
     apps: Arc<[DiscoveredApp]>,
     /// Whether discovery has published at least once.
     scanned: bool,
@@ -130,6 +133,7 @@ impl StartPage {
         };
         let mut page = Self {
             android,
+            monitor: None,
             apps: list,
             scanned,
             scan_waited: false,
@@ -448,6 +452,11 @@ impl StartPage {
     }
 
     pub(super) fn set_android(&mut self, state: PlatformState, cx: &mut Context<Self>) {
+        if self.monitor.as_ref().is_some_and(|panel| {
+            !matches!(&state, PlatformState::Android { devices, .. } if devices.contains(&panel.device))
+        }) {
+            self.close_monitor(cx);
+        }
         if self.android != state {
             self.android = state;
             cx.notify();
@@ -460,7 +469,7 @@ impl StartPage {
             .flex()
             .flex_col()
             .gap(space::S4)
-            .child(section_label("Android Logcat", cx));
+            .child(section_label("Android devices", cx));
         let hint = |text: &'static str| div().text_size(font::DENSE).text_color(muted).child(text);
         match &self.android {
             PlatformState::Off | PlatformState::Watching { .. } => return None,
@@ -490,7 +499,9 @@ impl StartPage {
                     section = section.child(hint("Connect a USB device with debugging enabled or pair over Wi-Fi using Wireless debugging in Android Studio."));
                 }
                 if !devices.is_empty() {
-                    section = section.child(hint("Stream device-wide logs, including other apps. No Flutter connection required."));
+                    section = section.child(hint(
+                        "Monitor an app or stream device-wide Logcat logs, including other apps.",
+                    ));
                 }
                 for (i, device) in devices.iter().cloned().enumerate() {
                     let label = if device.model == device.serial {
@@ -511,6 +522,15 @@ impl StartPage {
                     if spinning {
                         row = row.child(self.spinner(cx));
                     }
+                    let target = device.clone();
+                    row = row.child(
+                        Button::new(SharedString::from(format!("start-monitor-{i}")))
+                            .label("Monitor app")
+                            .compact()
+                            .on_click(cx.listener(move |this, _, window, cx| {
+                                this.open_monitor(target.clone(), window, cx)
+                            })),
+                    );
                     section = section.child(
                         row.child(
                             Button::new(SharedString::from(format!("start-logcat-{i}")))
@@ -727,7 +747,9 @@ impl Render for StartPage {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let failure = self.failure(cx);
         let mut body: Vec<AnyElement> = Vec::new();
-        if cx.has_global::<CaptureHostFailure>() {
+        if let Some(panel) = &self.monitor {
+            body = self.monitor_body(panel, cx);
+        } else if cx.has_global::<CaptureHostFailure>() {
             // Nothing can connect without the recorder, so only the reason is shown.
             body.extend(failure);
         } else {
@@ -754,7 +776,7 @@ impl Render for StartPage {
                     .gap(space::S16)
                     .px(space::S16)
                     .py(space::S32)
-                    .child(heading(cx))
+                    .children(self.monitor.is_none().then(|| heading(cx)))
                     .children(body),
             )
     }
@@ -780,7 +802,7 @@ mod tests {
         })
     }
 
-    fn click(cx: &mut VisualTestContext, id: &'static str) {
+    pub(super) fn click(cx: &mut VisualTestContext, id: &'static str) {
         cx.update(|window, cx| {
             window.render_frame(cx);
             window.click(id, cx);
@@ -967,7 +989,7 @@ mod tests {
         let (_shell, cx, _fake, _tx) = open_start(cx, Some(Vec::new()));
         assert_eq!(
             label(cx, "start-empty").unwrap(),
-            "No running Flutter apps found. Start one with `flutter run`, or open a debug or profile build on a simulator or a connected device. Release builds can't be connected. Or paste a VM service URL below."
+            "No running Flutter apps found. Start one with `flutter run`, or open a debug or profile build on a simulator or a connected device. For Android release builds, use Monitor app below. Or paste a VM service URL below."
         );
         if cfg!(target_os = "macos") {
             assert_eq!(

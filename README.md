@@ -30,6 +30,8 @@ and tested in CI.
 
 - **Logs** and **Network**: search and filter a million log lines or a hundred thousand requests
   while the app keeps running, with details for every record and body.
+- **[Android Device Monitor](#android-device-monitor)** charts CPU, resident memory,
+  SurfaceView FPS and network throughput for running Android apps, including release builds.
 - **[Android Logcat](#android-logcat)** streams device logs over USB or Wi-Fi without requiring
   a running Flutter app.
 - **Performance**: frames with their build, raster and GC phases and a one-sentence reason for each
@@ -108,7 +110,7 @@ and enable **Find apps opened on simulators and devices** in IsolateScope settin
   Enter the code at the prompt. If the device doesn't appear, run `adb connect IP:DEBUG_PORT`
   using the address on the main Wireless debugging screen. The ports can differ.
 
-Check that `adb devices -l` lists the device as `device`. In **Connect → Android Logcat**,
+Check that `adb devices -l` lists the device as `device`. In **Connect → Android devices**,
 choose **Stream logs** for the matching serial or network address. This replaces the current
 connection in that window. Logcat can include sensitive information from other apps.
 
@@ -122,6 +124,25 @@ Neither action clears the device buffer or deletes session data.
 
 Logs stay in memory until you start a new session or close the window. Capture stops at an
 estimated 128 MiB of Logcat data per session. Choose **New Session** to clear it.
+
+## Android Device Monitor
+
+Connect over [USB or wireless ADB](#android-logcat). Open the target app on Android, then
+choose **Connect → Android devices → Monitor app** for that device. Search by package or
+PID and choose **Monitor**. Use **Refresh** if you launched the app after opening the list.
+This works without root, app changes or a Dart VM service. It does not monitor iOS releases.
+
+- CPU uses 100% per core. Resident memory (RSS) includes native and shared pages, so it
+  differs from the Dart heap.
+- FPS estimates presentations for a matching SurfaceView when Android exposes timestamps.
+  Keep the app visible. This does not measure Flutter build and raster times.
+- Received and sent rates include all processes sharing the Android UID. No URLs, headers
+  or request bodies are collected.
+
+Charts retain 60 samples, normally about two seconds apart. A dash means a reading is
+pending or unavailable on that device. **Stop** freezes the charts. **Start again** resets
+them. If the app restarts, use **Change app** to select its new PID. Leaving Connect or
+disconnecting the device ends monitoring.
 
 ## Command line
 
